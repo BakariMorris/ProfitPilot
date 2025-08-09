@@ -1,11 +1,92 @@
-import React, { useState, useRef, useEffect, memo } from 'react';
+import React, { useState, useRef, useEffect, memo, useCallback, useMemo } from 'react';
 import { Send, Bot, User, AlertCircle, CheckCircle, Clock, TrendingUp } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { aiParser } from '../services/ai-parser';
 import { chainAbstraction } from '../services/chain-abstraction';
+import { shadeAgent } from '../services/shade-agent';
 import TransactionPreview from './TransactionPreview';
 import PathVisualization from './PathVisualization';
 import { ControlledForm } from './ControlledForm';
+import { THEME_COLORS } from '../constants/theme';
+
+// Optimized Message component with deep comparison to prevent unnecessary re-renders
+const Message = memo(({ message }) => {
+  // Memoize computed values
+  const messageClasses = useMemo(() => 
+    `flex items-start space-x-3 ${message.type === 'user' ? 'justify-end' : 'justify-start'}`,
+    [message.type]
+  );
+
+  const bubbleClasses = useMemo(() => 
+    `max-w-xs lg:max-w-md px-4 py-3 rounded-lg ${
+      message.type === 'user' 
+        ? 'bg-blue-500 text-white ml-auto' 
+        : message.isError
+          ? 'bg-red-50 border border-red-200 text-red-700'
+          : message.isSuccess
+            ? 'bg-green-50 border border-green-200 text-green-700'
+            : 'text-gray-700'
+    }`,
+    [message.type, message.isError, message.isSuccess]
+  );
+
+  const bubbleStyle = useMemo(() => 
+    message.type === 'bot' && !message.isError && !message.isSuccess ? 
+      { backgroundColor: THEME_COLORS.BOT_MESSAGE_BACKGROUND } : {},
+    [message.type, message.isError, message.isSuccess]
+  );
+
+  const timeString = useMemo(() => 
+    message.timestamp.toLocaleTimeString(),
+    [message.timestamp]
+  );
+
+  return (
+    <div className={messageClasses}>
+      {message.type === 'bot' && (
+        <div className="flex-shrink-0 w-8 h-8 bg-blue-500 rounded-full flex items-center justify-center">
+          <Bot className="w-4 h-4 text-white" />
+        </div>
+      )}
+      
+      <div className={bubbleClasses} style={bubbleStyle}>
+        <div className="flex items-center space-x-2">
+          {message.isLoading && (
+            <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-current"></div>
+          )}
+          {message.isError && <AlertCircle className="w-4 h-4" />}
+          {message.isSuccess && <CheckCircle className="w-4 h-4" />}
+          <p className="text-sm leading-relaxed">{message.content}</p>
+        </div>
+        <p className="text-xs opacity-60 mt-2">
+          {timeString}
+        </p>
+      </div>
+      
+      {message.type === 'user' && (
+        <div className="flex-shrink-0 w-8 h-8 bg-gray-500 rounded-full flex items-center justify-center">
+          <User className="w-4 h-4 text-white" />
+        </div>
+      )}
+    </div>
+  );
+}, (prevProps, nextProps) => {
+  // Custom comparison function to prevent unnecessary re-renders
+  const prev = prevProps.message;
+  const next = nextProps.message;
+  
+  return (
+    prev.id === next.id &&
+    prev.content === next.content &&
+    prev.type === next.type &&
+    prev.isLoading === next.isLoading &&
+    prev.isError === next.isError &&
+    prev.isSuccess === next.isSuccess &&
+    prev.timestamp.getTime() === next.timestamp.getTime()
+  );
+});
+
+Message.displayName = 'Message';
 
 // Create a completely isolated version to avoid parent re-renders
 const IsolatedConversationalUI = memo(() => {
@@ -21,20 +102,42 @@ const IsolatedConversationalUI = memo(() => {
   const [isLoading, setIsLoading] = useState(false);
   const [currentPreview, setCurrentPreview] = useState(null);
   const [isExecuting, setIsExecuting] = useState(false);
+  const [isShadeAgentReady, setIsShadeAgentReady] = useState(false);
+  const [currentExecutingStep, setCurrentExecutingStep] = useState(null);
   const messagesEndRef = useRef(null);
 
-  const scrollToBottom = () => {
+  const scrollToBottom = useCallback(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
-  };
+  }, []);
 
   useEffect(() => {
     scrollToBottom();
-  }, [messages]);
+  }, [messages, scrollToBottom]);
+
+  // Initialize Shade Agent on component mount
+  useEffect(() => {
+    const initShadeAgent = async () => {
+      try {
+        const result = await shadeAgent.initialize();
+        if (result.success) {
+          setIsShadeAgentReady(true);
+          console.log('Shade Agent initialized:', result.message);
+        } else {
+          console.warn('Shade Agent initialization failed:', result.error);
+        }
+      } catch (error) {
+        console.error('Shade Agent init error:', error);
+      }
+    };
+
+    initShadeAgent();
+  }, []);
 
   // Counter for unique message IDs
   const messageIdRef = useRef(1);
   
-  const addMessage = (type, content, extra = {}) => {
+  // Memoized callback functions to prevent unnecessary re-renders
+  const addMessage = useCallback((type, content, extra = {}) => {
     const newMessage = {
       id: `msg_${messageIdRef.current++}`, // Use incremental unique IDs
       type,
@@ -44,22 +147,21 @@ const IsolatedConversationalUI = memo(() => {
     };
     setMessages(prev => [...prev, newMessage]);
     return newMessage.id;
-  };
+  }, []);
 
-  const updateMessage = (id, updates) => {
+  const updateMessage = useCallback((id, updates) => {
     setMessages(prev => prev.map(msg => 
       msg.id === id ? { ...msg, ...updates } : msg
     ));
-  };
+  }, []);
 
-  const handleSubmit = async (inputValue) => {
+  const handleSubmit = useCallback(async (inputValue) => {
     if (!inputValue.trim() || isLoading) return;
 
     const userMessage = inputValue.trim();
     
     // Add user message
     const userMessageId = addMessage('user', userMessage);
-    console.log('Added user message:', userMessageId, userMessage);
     
     // Small delay to ensure user message is rendered before bot message
     await new Promise(resolve => setTimeout(resolve, 10));
@@ -153,108 +255,137 @@ const IsolatedConversationalUI = memo(() => {
     } finally {
       setIsLoading(false);
     }
-  };
+  }, [addMessage, updateMessage, isLoading]);
 
-  const handleExecute = async () => {
-    if (!currentPreview || isExecuting) return;
+  const handleExecute = useCallback(async () => {
+    if (!currentPreview || isExecuting || !isShadeAgentReady) return;
     
     setIsExecuting(true);
-    const executionId = addMessage('bot', 'Executing transactions...', { 
+    setCurrentExecutingStep(null);
+    
+    const steps = currentPreview.transactions || currentPreview.steps || [];
+    const totalSteps = steps.length;
+
+    // Initial execution message
+    const executionId = addMessage('bot', `🚀 Starting execution of ${totalSteps} steps via NEAR Shade Agent...`, { 
       isLoading: true 
     });
 
     try {
-      const result = await chainAbstraction.executeTransactions(
-        currentPreview.transactions
+      let completedSteps = 0;
+      let failedSteps = 0;
+
+      // Execute steps one by one with Shade Agent
+      const result = await shadeAgent.executeStepsWithConfirmation(
+        steps,
+        // onStepStart callback
+        async (step, stepIndex, totalSteps) => {
+          setCurrentExecutingStep(stepIndex);
+          
+          const stepMessage = `🔄 Step ${stepIndex + 1}/${totalSteps}: ${step.description || `${step.type} ${step.amount} ${step.asset}`}`;
+          
+          updateMessage(executionId, {
+            content: `${stepMessage}\n\nPrompting Shade Agent...`,
+            isLoading: true
+          });
+
+          // Add a step-specific message
+          addMessage('bot', `💬 Shade Agent Prompt: "${shadeAgent.generateStepPrompt(step, stepIndex, totalSteps)}"`, {
+            isLoading: false
+          });
+        },
+        // onStepComplete callback
+        async (step, stepIndex, result) => {
+          completedSteps++;
+          
+          const successMessage = `✅ Step ${stepIndex + 1} completed successfully!`;
+          addMessage('bot', `${successMessage}\nTx Hash: ${result.txHash}\nGas Used: ${result.gasUsed || 'N/A'}\n\n${result.shadeResponse || ''}`, {
+            isSuccess: true
+          });
+
+          // Update main execution message
+          updateMessage(executionId, {
+            content: `🚀 Executing via Shade Agent... (${completedSteps}/${totalSteps} completed)`,
+            isLoading: stepIndex < totalSteps - 1
+          });
+        },
+        // onStepError callback
+        async (step, stepIndex, result) => {
+          failedSteps++;
+          
+          const errorMessage = `❌ Step ${stepIndex + 1} failed: ${result.error}`;
+          addMessage('bot', `${errorMessage}\n\n${result.shadeResponse || 'No additional details available.'}`, {
+            isError: true
+          });
+
+          // Update main execution message
+          updateMessage(executionId, {
+            content: `🚀 Executing via Shade Agent... (${completedSteps}/${totalSteps} completed, ${failedSteps} failed)`,
+            isLoading: stepIndex < totalSteps - 1
+          });
+        }
       );
 
+      // Final execution result
       if (result.success) {
         updateMessage(executionId, { 
-          content: `✅ Successfully executed ${currentPreview.transactions.length} transactions! Your portfolio has been updated.`,
+          content: `🎉 All ${totalSteps} steps executed successfully via NEAR Shade Agent!\n\n✅ Completed: ${result.completed}\n❌ Failed: ${result.failed}\n\nYour investment portfolio has been updated according to the profit optimization strategy.`,
           isLoading: false,
           isSuccess: true
         });
         
-        toast.success('Transactions executed successfully!');
+        toast.success(`Portfolio updated! ${result.completed}/${totalSteps} steps completed.`);
         setCurrentPreview(null);
       } else {
         updateMessage(executionId, { 
-          content: `❌ Execution failed: ${result.error}`,
+          content: `⚠️ Execution completed with some issues:\n\n✅ Successful: ${result.completed}\n❌ Failed: ${result.failed}\n\nPlease check individual step results above for details.`,
           isLoading: false,
-          isError: true
+          isError: result.failed > result.completed
         });
-        toast.error('Transaction execution failed');
+        
+        if (result.completed > 0) {
+          toast.success(`Partial success: ${result.completed}/${totalSteps} steps completed.`);
+        } else {
+          toast.error('All transaction steps failed.');
+        }
       }
 
     } catch (error) {
-      console.error('Execution error:', error);
+      console.error('Shade Agent execution error:', error);
       updateMessage(executionId, { 
-        content: `❌ Execution failed: ${error.message}`,
+        content: `❌ Shade Agent execution failed: ${error.message}\n\nPlease try again or check your connection to NEAR Shade Agent.`,
         isLoading: false,
         isError: true
       });
-      toast.error('Transaction execution failed');
+      toast.error('Shade Agent execution failed');
     } finally {
       setIsExecuting(false);
+      setCurrentExecutingStep(null);
     }
-  };
+  }, [currentPreview, isExecuting, isShadeAgentReady, addMessage, updateMessage]);
 
-  const handleCancel = () => {
+  const handleCancel = useCallback(() => {
     setCurrentPreview(null);
     addMessage('bot', 'Transaction cancelled. Feel free to make another request!');
-  };
+  }, [addMessage]);
 
-  // Memoized message component to prevent individual message re-renders
-  const Message = memo(({ message }) => (
-    <div
-      className={`flex items-start space-x-3 ${
-        message.type === 'user' ? 'justify-end' : 'justify-start'
-      }`}
-    >
-      {message.type === 'bot' && (
-        <div className="flex-shrink-0 w-8 h-8 bg-blue-500 rounded-full flex items-center justify-center">
-          <Bot className="w-4 h-4 text-white" />
-        </div>
-      )}
-      
-      <div className={`max-w-xs lg:max-w-md px-4 py-3 rounded-lg ${
-        message.type === 'user' 
-          ? 'bg-blue-500 text-white ml-auto' 
-          : message.isError
-            ? 'bg-red-50 border border-red-200 text-red-700'
-            : message.isSuccess
-              ? 'bg-green-50 border border-green-200 text-green-700'
-              : 'bg-gray-100 text-gray-700'
-      }`}>
-        <div className="flex items-center space-x-2">
-          {message.isLoading && (
-            <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-current"></div>
-          )}
-          {message.isError && <AlertCircle className="w-4 h-4" />}
-          {message.isSuccess && <CheckCircle className="w-4 h-4" />}
-          <p className="text-sm leading-relaxed">{message.content}</p>
-        </div>
-        <p className="text-xs opacity-60 mt-2">
-          {message.timestamp.toLocaleTimeString()}
-        </p>
-      </div>
-      
-      {message.type === 'user' && (
-        <div className="flex-shrink-0 w-8 h-8 bg-gray-500 rounded-full flex items-center justify-center">
-          <User className="w-4 h-4 text-white" />
-        </div>
-      )}
-    </div>
-  ));
+  const handlePreviewUpdate = useCallback((updatedPreview) => {
+    setCurrentPreview(updatedPreview);
+  }, []);
+
+  // Memoize the rendered messages list to prevent unnecessary re-renders
+  const messagesList = useMemo(() => 
+    messages.map((message) => (
+      <Message key={message.id} message={message} />
+    )),
+    [messages]
+  );
 
   return (
     <div className="flex flex-col h-[600px] bg-card rounded-lg">
       {/* Messages Area */}
       <div className="flex-1 overflow-y-auto p-6 space-y-4">
-        {messages.map((message) => {
-          console.log('Rendering message:', message.id, message.type, message.content?.substring(0, 50));
-          return <Message key={message.id} message={message} />;
-        })}
+        {messagesList}
         
         {currentPreview && (
           <div className="border-t pt-4">
@@ -262,7 +393,13 @@ const IsolatedConversationalUI = memo(() => {
               preview={currentPreview}
               onExecute={handleExecute}
               onCancel={handleCancel}
+              onPreviewUpdate={handlePreviewUpdate}
               isExecuting={isExecuting}
+              shadeAgentStatus={{
+                ready: isShadeAgentReady,
+                currentStep: currentExecutingStep,
+                mode: shadeAgent.getStatus().mode
+              }}
             />
           </div>
         )}
