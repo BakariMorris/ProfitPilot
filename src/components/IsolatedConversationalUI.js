@@ -5,6 +5,7 @@ import { aiParser } from '../services/ai-parser';
 import { chainAbstraction } from '../services/chain-abstraction';
 import TransactionPreview from './TransactionPreview';
 import PathVisualization from './PathVisualization';
+import { ControlledForm } from './ControlledForm';
 
 // Create a completely isolated version to avoid parent re-renders
 const IsolatedConversationalUI = memo(() => {
@@ -17,7 +18,6 @@ const IsolatedConversationalUI = memo(() => {
     }
   ]);
   
-  const [inputValue, setInputValue] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [currentPreview, setCurrentPreview] = useState(null);
   const [isExecuting, setIsExecuting] = useState(false);
@@ -31,9 +31,12 @@ const IsolatedConversationalUI = memo(() => {
     scrollToBottom();
   }, [messages]);
 
+  // Counter for unique message IDs
+  const messageIdRef = useRef(1);
+  
   const addMessage = (type, content, extra = {}) => {
     const newMessage = {
-      id: Date.now(),
+      id: `msg_${messageIdRef.current++}`, // Use incremental unique IDs
       type,
       content,
       timestamp: new Date(),
@@ -49,15 +52,17 @@ const IsolatedConversationalUI = memo(() => {
     ));
   };
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
+  const handleSubmit = async (inputValue) => {
     if (!inputValue.trim() || isLoading) return;
 
     const userMessage = inputValue.trim();
-    setInputValue('');
     
     // Add user message
-    addMessage('user', userMessage);
+    const userMessageId = addMessage('user', userMessage);
+    console.log('Added user message:', userMessageId, userMessage);
+    
+    // Small delay to ensure user message is rendered before bot message
+    await new Promise(resolve => setTimeout(resolve, 10));
     
     // Add loading message
     const loadingId = addMessage('bot', 'Analyzing your request...', { 
@@ -80,6 +85,7 @@ const IsolatedConversationalUI = memo(() => {
         let parsedData;
         try {
           parsedData = typeof parseResult.data === 'string' ? JSON.parse(parseResult.data) : parseResult.data;
+          console.log('Bakari, the current parsedData', parsedData);
         } catch (e) {
           // Use fallback parsing if JSON parse fails
           parsedData = parseResult.fallback || aiParser.createFallbackParsing(userMessage);
@@ -89,6 +95,7 @@ const IsolatedConversationalUI = memo(() => {
         
         // Generate transaction preview
         const preview = aiParser.generateTransactionPreview(parsedData);
+        console.log('Bakari preview', preview);
         
         // Show preview
         setCurrentPreview({
@@ -244,9 +251,10 @@ const IsolatedConversationalUI = memo(() => {
     <div className="flex flex-col h-[600px] bg-card rounded-lg">
       {/* Messages Area */}
       <div className="flex-1 overflow-y-auto p-6 space-y-4">
-        {messages.map((message) => (
-          <Message key={message.id} message={message} />
-        ))}
+        {messages.map((message) => {
+          console.log('Rendering message:', message.id, message.type, message.content?.substring(0, 50));
+          return <Message key={message.id} message={message} />;
+        })}
         
         {currentPreview && (
           <div className="border-t pt-4">
@@ -264,24 +272,7 @@ const IsolatedConversationalUI = memo(() => {
 
       {/* Input Area */}
       <div className="border-t p-4 bg-card">
-        <form onSubmit={handleSubmit} className="flex space-x-3">
-          <input
-            type="text"
-            value={inputValue}
-            onChange={(e) => setInputValue(e.target.value)}
-            placeholder="Tell me what you'd like to invest in..."
-            disabled={isLoading || isExecuting}
-            className="flex-1 px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent disabled:opacity-50"
-          />
-          <button
-            type="submit"
-            disabled={isLoading || isExecuting || !inputValue.trim()}
-            className="px-6 py-2 bg-blue-500 text-white rounded-lg hover:bg-blue-600 disabled:opacity-50 disabled:cursor-not-allowed flex items-center space-x-2 transition-colors"
-          >
-            <Send className="w-4 h-4" />
-            <span>Send</span>
-          </button>
-        </form>
+          <ControlledForm handleSubmit={handleSubmit} />
       </div>
     </div>
   );

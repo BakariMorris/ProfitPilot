@@ -2,7 +2,7 @@ import React from 'react';
 import { motion } from 'framer-motion';
 import { Play, Clock, AlertTriangle, DollarSign, Zap, Shield } from 'lucide-react';
 
-const TransactionPreview = ({ preview, parsedData, onExecute, isExecuting }) => {
+const TransactionPreview = ({ preview, onExecute, isExecuting }) => {
   if (!preview) return null;
 
   const getRiskColor = (level) => {
@@ -112,7 +112,7 @@ const TransactionPreview = ({ preview, parsedData, onExecute, isExecuting }) => 
       {/* Summary Stats */}
       <div className="grid grid-cols-3 gap-4 mb-4 text-center">
         <div className="bg-blue-50 rounded-lg p-3">
-          <div className="text-lg font-semibold text-blue-600">{preview.totalSteps}</div>
+          <div className="text-lg font-semibold text-blue-600">{preview.steps.length || 0}</div>
           <div className="text-xs text-blue-500">Total Steps</div>
         </div>
         <div className="bg-green-50 rounded-lg p-3">
@@ -123,9 +123,9 @@ const TransactionPreview = ({ preview, parsedData, onExecute, isExecuting }) => 
         </div>
         <div className="bg-purple-50 rounded-lg p-3">
           <div className="text-lg font-semibold text-purple-600">
-            {parsedData ? `$${parsedData.totalAmount}` : 'N/A'}
+            {preview ? `$${preview.totalAmount}` : 'N/A'}
           </div>
-          <div className="text-xs text-purple-500">Total Value</div>
+          <div className="text-xs text-purple-500">Total Value(USD)</div>
         </div>
       </div>
 
