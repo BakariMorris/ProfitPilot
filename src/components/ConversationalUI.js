@@ -7,7 +7,7 @@ import { chainAbstraction } from '../services/chain-abstraction';
 import TransactionPreview from './TransactionPreview';
 import PathVisualization from './PathVisualization';
 
-const ConversationalUI = () => {
+const ConversationalUI = React.memo(() => {
   const [messages, setMessages] = useState([
     {
       id: 1,
@@ -16,6 +16,7 @@ const ConversationalUI = () => {
       timestamp: new Date()
     }
   ]);
+  
   const [inputValue, setInputValue] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [currentPreview, setCurrentPreview] = useState(null);
@@ -291,6 +292,6 @@ const ConversationalUI = () => {
       </div>
     </div>
   );
-};
+});
 
 export default ConversationalUI;
