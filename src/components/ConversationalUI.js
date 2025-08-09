@@ -147,7 +147,7 @@ const ConversationalUI = () => {
       className={`flex ${message.type === 'user' ? 'justify-end' : 'justify-start'} mb-4`}
     >
       <div className={`flex items-start space-x-2 max-w-3xl ${message.type === 'user' ? 'flex-row-reverse space-x-reverse' : ''}`}>
-        <div className={`w-8 h-8 rounded-full flex items-center justify-center ${
+        <div className={`w-8 h-8 rounded-full flex items-center justify-center w-[65px] h-[34px] ${
           message.type === 'user' ? 'bg-blue-500' : 'bg-gray-700'
         }`}>
           {message.type === 'user' ? 
@@ -159,7 +159,7 @@ const ConversationalUI = () => {
         <div className={`rounded-lg px-4 py-2 ${
           message.type === 'user' 
             ? 'bg-blue-500 text-white' 
-            : 'bg-gray-100 text-gray-900'
+            : 'bg-gray-200 text-gray-900'
         }`}>
           <p className="text-sm">{message.content}</p>
           
@@ -205,16 +205,16 @@ const ConversationalUI = () => {
   ];
 
   return (
-    <div className="flex flex-col h-screen bg-gray-50">
+    <div className="flex flex-col h-screen">
       {/* Header */}
-      <div className="bg-white border-b border-gray-200 px-6 py-4">
+      <div className="border-b border-gray-200 px-6 py-4">
         <div className="flex items-center space-x-3">
           <div className="w-10 h-10 bg-gradient-to-r from-blue-500 to-purple-600 rounded-full flex items-center justify-center">
             <Bot className="w-5 h-5 text-white" />
           </div>
           <div>
-            <h1 className="text-xl font-semibold text-gray-900">AI Investment Copilot</h1>
-            <p className="text-sm text-gray-500">Cross-chain investment assistant</p>
+            <h1 className="text-xl font-semibold text-card-foreground">AI Investment Copilot</h1>
+            <p className="text-sm text-card-foreground">Cross-chain investment assistant</p>
           </div>
         </div>
       </div>
@@ -237,7 +237,7 @@ const ConversationalUI = () => {
               <div className="w-8 h-8 rounded-full bg-gray-700 flex items-center justify-center">
                 <Bot className="w-4 h-4 text-white" />
               </div>
-              <div className="bg-gray-100 rounded-lg px-4 py-2">
+              <div className="bg-gray-200 rounded-lg px-4 py-2">
                 <div className="flex space-x-1">
                   <div className="w-2 h-2 bg-gray-400 rounded-full animate-bounce"></div>
                   <div className="w-2 h-2 bg-gray-400 rounded-full animate-bounce" style={{animationDelay: '0.1s'}}></div>
@@ -269,7 +269,7 @@ const ConversationalUI = () => {
       )}
 
       {/* Input */}
-      <div className="bg-white border-t border-gray-200 px-6 py-4">
+      <div className="text-card-foreground border-t border-gray-200 px-6 py-4">
         <form onSubmit={handleSubmit} className="flex space-x-4">
           <input
             type="text"

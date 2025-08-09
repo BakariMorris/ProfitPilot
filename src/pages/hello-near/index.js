@@ -33,9 +33,9 @@ export default function HelloNear() {
   };
 
   return (
-    <div className="min-h-screen bg-gray-50">
+    <div className="min-h-screen bg-background">
       {/* Header */}
-      <div className="bg-white shadow-sm border-b">
+      <div className="bg-card shadow-sm border-b">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex justify-between items-center h-16">
             <div className="flex items-center space-x-4">
@@ -43,11 +43,11 @@ export default function HelloNear() {
                 <div className="w-8 h-8 bg-gradient-to-r from-green-500 to-blue-600 rounded-full flex items-center justify-center">
                   <span className="text-white font-bold text-sm">N</span>
                 </div>
-                <h1 className="text-xl font-bold text-gray-900">
+                <h1 className="text-xl font-bold text-card-foreground">
                   Hello NEAR
                 </h1>
               </div>
-              <span className="text-xs bg-green-100 text-green-800 px-2 py-1 rounded-full">
+              <span className="text-xs bg-green-500/20 text-green-600 dark:text-green-400 px-2 py-1 rounded-full">
                 Smart Contract Demo
               </span>
             </div>
@@ -58,11 +58,11 @@ export default function HelloNear() {
       {/* Main Content */}
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         <div className="space-y-6">
-          <div className="bg-white rounded-lg shadow-sm border p-6">
+          <div className="bg-card rounded-lg shadow-sm border p-6">
             <div className="text-center space-y-4">
-              <p className="text-gray-600">
+              <p className="text-muted-foreground">
                 Interacting with the contract: &nbsp;
-                <code className="bg-gray-100 px-2 py-1 rounded font-mono text-sm accent-color">
+                <code className="bg-muted px-2 py-1 rounded font-mono text-sm accent-color">
                   {CONTRACT}
                 </code>
               </p>
@@ -76,7 +76,7 @@ export default function HelloNear() {
                   <div className="flex items-center justify-center space-x-4 max-w-md mx-auto">
                     <input
                       type="text"
-                      className="flex-1 px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                      className="flex-1 px-4 py-2 border border-border bg-background text-foreground rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                       placeholder="Store a new greeting"
                       onChange={t => setNewGreeting(t.target.value)}
                     />
@@ -94,7 +94,7 @@ export default function HelloNear() {
                   </div>
                 ) : (
                   <div className="text-center">
-                    <p className="text-gray-600">Please login to change the greeting</p>
+                    <p className="text-muted-foreground">Please login to change the greeting</p>
                   </div>
                 )}
               </div>

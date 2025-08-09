@@ -10,7 +10,7 @@ const TransactionPreview = ({ preview, parsedData, onExecute, isExecuting }) => 
       case 'low': return 'text-green-600 bg-green-100';
       case 'medium': return 'text-yellow-600 bg-yellow-100';
       case 'high': return 'text-red-600 bg-red-100';
-      default: return 'text-gray-600 bg-gray-100';
+      default: return 'text-gray-600 bg-gray-200';
     }
   };
 
@@ -136,7 +136,7 @@ const TransactionPreview = ({ preview, parsedData, onExecute, isExecuting }) => 
           disabled={isExecuting}
           className={`flex-1 flex items-center justify-center space-x-2 py-2 px-4 rounded-lg font-medium transition-colors ${
             isExecuting
-              ? 'bg-gray-100 text-gray-400 cursor-not-allowed'
+              ? 'bg-gray-200 text-gray-400 cursor-not-allowed'
               : 'bg-green-500 text-white hover:bg-green-600'
           }`}
         >

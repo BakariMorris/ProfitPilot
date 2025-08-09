@@ -49,7 +49,7 @@ Examples:
         contents: prompt
       });
 
-      const parsedResponse = JSON.parse(response.text);
+      const parsedResponse = response.text;
       return {
         success: true,
         data: parsedResponse
