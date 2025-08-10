@@ -135,6 +135,7 @@ Try these natural language commands in the AI chat:
 | `NEXT_PUBLIC_GEMINI_API_KEY` | Google Gemini API key for AI parsing | Required |
 | `NEXT_PUBLIC_DEMO_MODE` | Enable demo mode | `true` |
 | `NEXT_PUBLIC_CONTRACT_NAME` | NEAR contract name | `hello.near-examples.testnet` |
+| `NEXT_PUBLIC_SHADE_AGENT_URL` | Shade Agent server URL | `http://localhost:3000` |
 
 ### Supported Chains
 

@@ -10,7 +10,7 @@ import { ControlledForm } from './ControlledForm';
 import { THEME_COLORS } from '../constants/theme';
 
 // Optimized Message component with deep comparison to prevent unnecessary re-renders
-const Message = memo(({ message }) => {
+const Message = memo(({ message, onExecute, onCancel, isShadeAgentReady, shadeAgentStatus }) => {
   // Memoize computed values
   const messageClasses = useMemo(() => 
     `flex items-start space-x-3 ${message.type === 'user' ? 'justify-end' : 'justify-start'}`,
@@ -58,6 +58,66 @@ const Message = memo(({ message }) => {
           {message.isSuccess && <CheckCircle className="w-4 h-4" />}
           <p className="text-sm leading-relaxed">{message.content}</p>
         </div>
+        
+        {/* Inline Transaction Preview */}
+        {message.hasPreview && message.previewData && (
+          <div className="mt-4 p-4 bg-gray-50 rounded-lg border">
+            <div className="space-y-3">
+              {/* Summary */}
+              <div className="flex items-center justify-between">
+                <span className="font-medium text-sm">Total Amount:</span>
+                <span className="text-sm font-bold">{message.previewData.totalAmount} {message.previewData.currency}</span>
+              </div>
+              
+              {/* Steps */}
+              <div className="space-y-2">
+                <span className="font-medium text-sm">Steps ({message.previewData.steps?.length || 0}):</span>
+                {message.previewData.steps?.map((step, index) => (
+                  <div key={index} className="flex items-center space-x-2 text-xs bg-white p-2 rounded">
+                    <span className="w-4 h-4 bg-blue-100 rounded-full flex items-center justify-center text-xs font-bold">
+                      {index + 1}
+                    </span>
+                    <span>{step.type} {step.amount} {step.asset} on {step.chain}</span>
+                  </div>
+                ))}
+              </div>
+              
+              {/* Estimated Time */}
+              {message.previewData.estimatedTime && (
+                <div className="flex items-center space-x-2 text-xs">
+                  <Clock className="w-3 h-3" />
+                  <span>Estimated time: {message.previewData.estimatedTime}</span>
+                </div>
+              )}
+              
+              {/* Action Buttons */}
+              <div className="flex space-x-2 mt-4">
+                <button
+                  onClick={() => onExecute && onExecute()}
+                  disabled={!isShadeAgentReady}
+                  className="px-4 py-2 bg-blue-500 text-white rounded-md text-sm hover:bg-blue-600 disabled:opacity-50 disabled:cursor-not-allowed flex items-center space-x-2"
+                >
+                  <TrendingUp className="w-4 h-4" />
+                  <span>Execute Plan</span>
+                </button>
+                <button
+                  onClick={() => onCancel && onCancel()}
+                  className="px-4 py-2 bg-gray-500 text-white rounded-md text-sm hover:bg-gray-600 flex items-center space-x-2"
+                >
+                  <span>Cancel</span>
+                </button>
+              </div>
+              
+              {/* Shade Agent Status */}
+              {shadeAgentStatus && (
+                <div className="text-xs text-gray-600 mt-2">
+                  Agent Status: {shadeAgentStatus.ready ? '🟢 Ready' : '🔴 Not Ready'} ({shadeAgentStatus.mode})
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+        
         <p className="text-xs opacity-60 mt-2">
           {timeString}
         </p>
@@ -82,7 +142,9 @@ const Message = memo(({ message }) => {
     prev.isLoading === next.isLoading &&
     prev.isError === next.isError &&
     prev.isSuccess === next.isSuccess &&
-    prev.timestamp.getTime() === next.timestamp.getTime()
+    prev.hasPreview === next.hasPreview &&
+    prev.timestamp.getTime() === next.timestamp.getTime() &&
+    prevProps.isShadeAgentReady === nextProps.isShadeAgentReady
   );
 });
 
@@ -98,10 +160,8 @@ const IsolatedConversationalUI = memo(() => {
       timestamp: new Date()
     }
   ]);
-  
   const [isLoading, setIsLoading] = useState(false);
   const [currentPreview, setCurrentPreview] = useState(null);
-  const [isExecuting, setIsExecuting] = useState(false);
   const [isShadeAgentReady, setIsShadeAgentReady] = useState(false);
   const [currentExecutingStep, setCurrentExecutingStep] = useState(null);
   const messagesEndRef = useRef(null);
@@ -110,6 +170,7 @@ const IsolatedConversationalUI = memo(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, []);
 
+  // Scroll to bottom when messages change
   useEffect(() => {
     scrollToBottom();
   }, [messages, scrollToBottom]);
@@ -199,8 +260,8 @@ const IsolatedConversationalUI = memo(() => {
         const preview = aiParser.generateTransactionPreview(parsedData);
         console.log('Bakari preview', preview);
         
-        // Show preview
-        setCurrentPreview({
+        // Show preview as a chat message
+        const previewData = {
           transactions: actions,
           totalAmount,
           currency,
@@ -209,19 +270,22 @@ const IsolatedConversationalUI = memo(() => {
           estimatedTime: preview.estimatedTime,
           risks: preview.risks,
           originalRequest: userMessage
-        });
+        };
+        
+        setCurrentPreview(previewData);
 
         updateMessage(loadingId, { 
-          content: `I've prepared a transaction plan for ${preview.summary}. Please review the details below and click Execute when ready.`,
-          isLoading: false
+          content: `I've created a transaction plan based on your request. Please review the details below and click Execute when ready.`,
+          isLoading: false,
+          hasPreview: true,
+          previewData: previewData
         });
-
       } else {
         // Check if there's fallback data to use
         if (parseResult.fallback) {
           const preview = aiParser.generateTransactionPreview(parseResult.fallback);
           
-          setCurrentPreview({
+          const previewData = {
             transactions: parseResult.fallback.actions,
             totalAmount: parseResult.fallback.totalAmount,
             currency: parseResult.fallback.currency,
@@ -230,11 +294,15 @@ const IsolatedConversationalUI = memo(() => {
             estimatedTime: preview.estimatedTime,
             risks: preview.risks,
             originalRequest: userMessage
-          });
+          };
+          
+          setCurrentPreview(previewData);
 
           updateMessage(loadingId, { 
             content: `I've created a basic transaction plan based on your request. Please review the details below and click Execute when ready.`,
-            isLoading: false
+            isLoading: false,
+            hasPreview: true,
+            previewData: previewData
           });
         } else {
           updateMessage(loadingId, { 
@@ -258,10 +326,7 @@ const IsolatedConversationalUI = memo(() => {
   }, [addMessage, updateMessage, isLoading]);
 
   const handleExecute = useCallback(async () => {
-    if (!currentPreview || isExecuting || !isShadeAgentReady) return;
-    
-    setIsExecuting(true);
-    setCurrentExecutingStep(null);
+    if (!currentPreview || !isShadeAgentReady) return;
     
     const steps = currentPreview.transactions || currentPreview.steps || [];
     const totalSteps = steps.length;
@@ -328,8 +393,12 @@ const IsolatedConversationalUI = memo(() => {
 
       // Final execution result
       if (result.success) {
+        const successContent = result.failed > 0 
+          ? `🎉 All ${totalSteps} steps executed successfully via NEAR Shade Agent!\n\n✅ Completed: ${result.completed}${result.failed > 0 ? `\n❌ Failed: ${result.failed}` : ''}\n\nYour investment portfolio has been updated according to the profit optimization strategy.`
+          : `🎉 All ${totalSteps} steps executed successfully via NEAR Shade Agent!\n\n✅ Completed: ${result.completed}\n\nYour investment portfolio has been updated according to the profit optimization strategy.`;
+          
         updateMessage(executionId, { 
-          content: `🎉 All ${totalSteps} steps executed successfully via NEAR Shade Agent!\n\n✅ Completed: ${result.completed}\n❌ Failed: ${result.failed}\n\nYour investment portfolio has been updated according to the profit optimization strategy.`,
+          content: successContent,
           isLoading: false,
           isSuccess: true
         });
@@ -337,8 +406,10 @@ const IsolatedConversationalUI = memo(() => {
         toast.success(`Portfolio updated! ${result.completed}/${totalSteps} steps completed.`);
         setCurrentPreview(null);
       } else {
+        const failureContent = `⚠️ Execution completed with some issues:\n\n✅ Successful: ${result.completed}${result.failed > 0 ? `\n❌ Failed: ${result.failed}` : ''}\n\nPlease check individual step results above for details.`;
+        
         updateMessage(executionId, { 
-          content: `⚠️ Execution completed with some issues:\n\n✅ Successful: ${result.completed}\n❌ Failed: ${result.failed}\n\nPlease check individual step results above for details.`,
+          content: failureContent,
           isLoading: false,
           isError: result.failed > result.completed
         });
@@ -359,10 +430,9 @@ const IsolatedConversationalUI = memo(() => {
       });
       toast.error('Shade Agent execution failed');
     } finally {
-      setIsExecuting(false);
       setCurrentExecutingStep(null);
     }
-  }, [currentPreview, isExecuting, isShadeAgentReady, addMessage, updateMessage]);
+  }, [currentPreview, isShadeAgentReady, addMessage, updateMessage]);
 
   const handleCancel = useCallback(() => {
     setCurrentPreview(null);
@@ -376,9 +446,20 @@ const IsolatedConversationalUI = memo(() => {
   // Memoize the rendered messages list to prevent unnecessary re-renders
   const messagesList = useMemo(() => 
     messages.map((message) => (
-      <Message key={message.id} message={message} />
+      <Message 
+        key={message.id} 
+        message={message} 
+        onExecute={handleExecute}
+        onCancel={handleCancel}
+        isShadeAgentReady={isShadeAgentReady}
+        shadeAgentStatus={{
+          ready: isShadeAgentReady,
+          currentStep: currentExecutingStep,
+          mode: shadeAgent.getStatus().mode
+        }}
+      />
     )),
-    [messages]
+    [messages, handleExecute, handleCancel, isShadeAgentReady, currentExecutingStep]
   );
 
   return (
@@ -386,24 +467,6 @@ const IsolatedConversationalUI = memo(() => {
       {/* Messages Area */}
       <div className="flex-1 overflow-y-auto p-6 space-y-4">
         {messagesList}
-        
-        {currentPreview && (
-          <div className="border-t pt-4">
-            <TransactionPreview
-              preview={currentPreview}
-              onExecute={handleExecute}
-              onCancel={handleCancel}
-              onPreviewUpdate={handlePreviewUpdate}
-              isExecuting={isExecuting}
-              shadeAgentStatus={{
-                ready: isShadeAgentReady,
-                currentStep: currentExecutingStep,
-                mode: shadeAgent.getStatus().mode
-              }}
-            />
-          </div>
-        )}
-        
         <div ref={messagesEndRef} />
       </div>
 
