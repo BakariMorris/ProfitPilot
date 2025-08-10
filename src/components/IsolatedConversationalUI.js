@@ -11,6 +11,21 @@ import PathVisualization from './PathVisualization';
 import { ControlledForm } from './ControlledForm';
 import { THEME_COLORS } from '../constants/theme';
 import { formatCurrency, formatTransactionAmount, formatBalance } from '../utils/formatNumber';
+import { setupWalletSelector } from "@near-wallet-selector/core";
+import { setupModal } from "@near-wallet-selector/modal-ui";
+import { setupMyNearWallet } from "@near-wallet-selector/my-near-wallet";
+import { setupMeteorWallet } from "@near-wallet-selector/meteor-wallet";
+import { setupMeteorWalletApp } from "@near-wallet-selector/meteor-wallet-app";
+import { setupBitteWallet } from "@near-wallet-selector/bitte-wallet";
+import { setupEthereumWallets } from "@near-wallet-selector/ethereum-wallets";
+import { setupHotWallet } from "@near-wallet-selector/hot-wallet";
+import { setupLedger } from "@near-wallet-selector/ledger";
+import { setupSender } from "@near-wallet-selector/sender";
+import { setupHereWallet } from "@near-wallet-selector/here-wallet";
+import { setupNearMobileWallet } from "@near-wallet-selector/near-mobile-wallet";
+import { setupWelldoneWallet } from "@near-wallet-selector/welldone-wallet";
+import { setupNearWallet } from "@near-wallet-selector/near-wallet";
+import { wagmiAdapter, web3Modal } from "../wallets/web3modal";
 
 // Optimized Message component with deep comparison to prevent unnecessary re-renders
 const Message = memo(({ message, onExecute, onCancel, isShadeAgentReady, shadeAgentStatus }) => {
@@ -168,6 +183,7 @@ Message.displayName = 'Message';
 // Create a completely isolated version to avoid parent re-renders
 const IsolatedConversationalUI = memo(() => {
   const { modal, accounts, accountId, isSignedIn } = useWalletSelector();
+  const modalRef = useRef(null);
   const [messages, setMessages] = useState([
     {
       id: 1,
@@ -208,6 +224,36 @@ const IsolatedConversationalUI = memo(() => {
     };
 
     initShadeAgent();
+  }, []);
+
+  // Initialize wallet selector with modal
+  useEffect(() => {
+    const initializeWalletSelect = async () => {
+      const selector = await setupWalletSelector({
+        network: "testnet",
+        modules: [
+          setupMeteorWallet(),
+          setupEthereumWallets({ wagmiConfig: wagmiAdapter.wagmiConfig, web3Modal }),
+          setupBitteWallet(),
+          setupMeteorWalletApp({ contractId: "test.testnet" }),
+          setupHotWallet(),
+          setupLedger(),
+          setupSender(),
+          setupHereWallet(),
+          setupNearMobileWallet(),
+          setupWelldoneWallet(),
+          setupMyNearWallet(),
+          setupNearWallet(),
+        ],
+      });
+
+      modalRef.current = await setupModal(selector, {
+        contractId: "test.testnet",
+      });
+      console.log(modalRef.current, 'Bakari modal from IsolatedConversationalUI');
+    };
+
+    initializeWalletSelect();
   }, []);
 
   // Counter for unique message IDs
@@ -455,9 +501,10 @@ const IsolatedConversationalUI = memo(() => {
         isLoading: false
       });
       
+      console.log('Attempting to show modal', modalRef.current);
       // Show wallet connection modal
-      if (modal) {
-        modal.show();
+      if (modalRef.current) {
+        modalRef.current.show();
       }
       
       toast.error('Please connect your wallet to execute transactions');
@@ -681,7 +728,7 @@ const IsolatedConversationalUI = memo(() => {
     } finally {
       setCurrentExecutingStep(null);
     }
-  }, [currentPreview, isShadeAgentReady, addMessage, updateMessage, isSignedIn, accountId, modal]);
+  }, [currentPreview, isShadeAgentReady, addMessage, updateMessage, isSignedIn, accountId]);
 
   const handleCancel = useCallback(() => {
     setCurrentPreview(null);
