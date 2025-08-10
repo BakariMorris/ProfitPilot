@@ -26,7 +26,9 @@ export default function Home() {
   const [activeTab, setActiveTab] = useState('chat');
   const [isInitialized, setIsInitialized] = useState(false);
   const [walletConnectReady, setWalletConnectReady] = useState(false);
-  const { accounts, accountId, isSignedIn } = useWalletSelector();
+  const [isSignedIn, setIsSignedIn] = useState(false);
+  const [localAccountId, setLocalAccountId] = useState(null);
+  const { accounts, accountId, isSignedIn: contextIsSignedIn } = useWalletSelector();
   
   const modalRef = useRef(null);
   useEffect(() => {
@@ -55,6 +57,26 @@ export default function Home() {
       });
       console.log(modalRef.current, 'Bakari modal');
       setWalletConnectReady(true);
+
+      // Listen for wallet connection events
+      const subscription = selector.store.observable.subscribe((state) => {
+        console.log('Wallet state changed:', state);
+        
+        if (state.accounts.length > 0) {
+          console.log('User connected wallet:', state.accounts[0].accountId);
+          
+          // Update local state when user connects
+          setIsSignedIn(true);
+          setLocalAccountId(state.accounts[0].accountId);
+        } else {
+          // Update state when user disconnects
+          setIsSignedIn(false);
+          setLocalAccountId(null);
+        }
+      });
+
+      // Store subscription for cleanup
+      return () => subscription.unsubscribe();
     };
 
     const initializeChainAbstraction = async () => {
@@ -73,10 +95,10 @@ export default function Home() {
   }, []);
 
   useEffect(() => {
-    if (isSignedIn && accountId) {
-      toast.success(`Connected to ${accountId}`);
+    if (isSignedIn && localAccountId) {
+      toast.success(`Connected to ${localAccountId}`);
     }
-  }, [isSignedIn, accountId]);
+  }, [isSignedIn, localAccountId]);
 
   const handleWalletAction = async () => {
     if (isSignedIn) {
@@ -180,7 +202,7 @@ export default function Home() {
             >
               {isSignedIn ? (
                 <span className="flex items-center gap-1">
-                  🟢 {accountId ? accountId.length > 20 ? `${accountId.slice(0, 8)}...${accountId.slice(-8)}` : accountId : 'Connected'}
+                  🟢 {localAccountId ? localAccountId.length > 20 ? `${localAccountId.slice(0, 8)}...${localAccountId.slice(-8)}` : localAccountId : 'Connected'}
                 </span>
               ) : (
                 (walletConnectReady) ?  '🟡 Connect Wallet' : 'Initializing Wallet'

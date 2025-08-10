@@ -182,8 +182,10 @@ Message.displayName = 'Message';
 
 // Create a completely isolated version to avoid parent re-renders
 const IsolatedConversationalUI = memo(() => {
-  const { modal, accounts, accountId, isSignedIn } = useWalletSelector();
+  const {accounts, accountId, isSignedIn: contextIsSignedIn } = useWalletSelector();
   const modalRef = useRef(null);
+  const [isSignedIn, setIsSignedIn] = useState(false);
+  const [localAccountId, setLocalAccountId] = useState(null);
   const [messages, setMessages] = useState([
     {
       id: 1,
@@ -250,7 +252,31 @@ const IsolatedConversationalUI = memo(() => {
       modalRef.current = await setupModal(selector, {
         contractId: "test.testnet",
       });
-      console.log(modalRef.current, 'Bakari modal from IsolatedConversationalUI');
+
+      // Listen for wallet connection events
+      const subscription = selector.store.observable.subscribe((state) => {
+        console.log('Wallet state changed:', state);
+        
+        if (state.accounts.length > 0) {
+          console.log('User connected wallet:', state.accounts[0].accountId);
+          
+          // Update local state when user connects
+          setIsSignedIn(true);
+          setLocalAccountId(state.accounts[0].accountId);
+          
+          // Add a chat message about successful connection
+          addMessage('bot', `🎉 Wallet Connected Successfully!\n\nYour wallet (${state.accounts[0].accountId}) is now connected and ready for transactions. You can now execute investment plans!`, {
+            isSuccess: true
+          });
+        } else {
+          // Update state when user disconnects
+          setIsSignedIn(false);
+          setLocalAccountId(null);
+        }
+      });
+
+      // Store subscription for cleanup
+      return () => subscription.unsubscribe();
     };
 
     initializeWalletSelect();
@@ -496,7 +522,7 @@ const IsolatedConversationalUI = memo(() => {
     if (!currentPreview || !isShadeAgentReady) return;
 
     // Check if wallet is connected
-    if (!isSignedIn || !accountId) {
+    if (!isSignedIn || !localAccountId) {
       addMessage('bot', `🔐 Wallet Connection Required\n\nTo execute your investment plan, please connect your wallet first. This ensures secure transaction signing and portfolio management.\n\nClick the "Connect Wallet" button in the top-right corner to get started! 🚀`, {
         isLoading: false
       });
@@ -728,7 +754,7 @@ const IsolatedConversationalUI = memo(() => {
     } finally {
       setCurrentExecutingStep(null);
     }
-  }, [currentPreview, isShadeAgentReady, addMessage, updateMessage, isSignedIn, accountId]);
+  }, [currentPreview, isShadeAgentReady, addMessage, updateMessage, isSignedIn, localAccountId]);
 
   const handleCancel = useCallback(() => {
     setCurrentPreview(null);
