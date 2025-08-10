@@ -7,7 +7,10 @@ export const ControlledForm = ({handleSubmit}) => {
 
   const handleLocalSubmit = (e) => {
     e.preventDefault();
-    handleSubmit(inputValue);
+    if (inputValue.trim()) {
+      handleSubmit(inputValue);
+      setInputValue(''); // Clear the input after submission
+    }
   }
 
     return (

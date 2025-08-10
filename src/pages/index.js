@@ -101,19 +101,12 @@ export default function Home() {
   }, [isSignedIn, localAccountId]);
 
   const handleWalletAction = async () => {
-    if (isSignedIn) {
-      const wallet = await selector.wallet();
-      await wallet.signOut();
-      toast.success('Wallet disconnected');
-    } else {
-      console.log('The actual modal', modalRef.current);
       if (modalRef.current) {
         modalRef.current.show();
       } else {
         console.warn('Modal not available');
         toast.error('Wallet connection not ready');
       }
-    }
   };
 
   const handleTabChange = useCallback((tabId) => {

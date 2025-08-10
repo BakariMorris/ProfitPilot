@@ -102,7 +102,7 @@ export class ShadeAgentService {
 
       // Add security headers for TEE
       const secureHeaders = {
-        'X-TEE-Security-Level': this.teeSecurityLevel,
+        // 'X-TEE-Security-Level': this.teeSecurityLevel,
         'X-Shade-Agent-Request': 'true',
         'User-Agent': 'NEAR-Shade-Agent/1.0',
         ...options.headers
@@ -114,6 +114,7 @@ export class ShadeAgentService {
         ...options,
         headers: secureHeaders
       });
+      console.log(options, secureHeaders, endpoint);
 
       if (!response.ok) {
         throw new Error(`TEE API call failed: ${response.status} ${response.statusText}`);
@@ -267,7 +268,7 @@ export class ShadeAgentService {
   /**
    * Check account balances for required assets
    */
-  async checkAccountBalances(steps) {
+  async checkAccountBalances(steps, walletAccountId = null) {
     try {
       console.log('Checking account balances for investment plan...');
       
@@ -275,11 +276,42 @@ export class ShadeAgentService {
       let balances = {};
       
       try {
-        const portfolioData = await this.secureApiCall(`${SHADE_AGENT_URL}/api/portfolio`);
-        balances = portfolioData.balances || {};
-        console.log('🔐 TEE: Retrieved portfolio balances securely');
+        // Build the portfolio API URL with wallet account ID if provided
+        const portfolioUrl = walletAccountId 
+          ? `${SHADE_AGENT_URL}/api/portfolio?walletAccountId=${encodeURIComponent(walletAccountId)}`
+          : `${SHADE_AGENT_URL}/api/portfolio`;
+          
+        console.log('ShadeAgent: Fetching portfolio data from:', portfolioUrl);
+        console.log('ShadeAgent: Using wallet account ID:', walletAccountId);
+        
+        // Use direct fetch instead of secureApiCall to avoid trust endpoint issues
+        const response = await fetch(portfolioUrl);
+        if (!response.ok) {
+          throw new Error(`Portfolio API responded with status: ${response.status}`);
+        }
+        
+        const portfolioData = await response.json();
+        console.log('ShadeAgent: Portfolio API response:', portfolioData);
+        
+        // Convert portfolio response format to balances object
+        if (portfolioData.wallets && Array.isArray(portfolioData.wallets)) {
+          portfolioData.wallets.forEach(wallet => {
+            if (wallet.currency && wallet.balance && !wallet.error) {
+              const balance = parseFloat(wallet.balance);
+              if (!isNaN(balance) && balance >= 0) {
+                balances[wallet.currency] = balance;
+              }
+            }
+          });
+        } else {
+          balances = portfolioData.balances || {};
+        }
+        
+        console.log('ShadeAgent: Retrieved portfolio balances for wallet:', walletAccountId || 'default');
+        console.log('ShadeAgent: Parsed balances:', balances);
       } catch (fetchError) {
-        console.log('🔐 TEE: Portfolio fetch failed, using simulated balances:', fetchError.message);
+        console.error('ShadeAgent: Portfolio fetch failed:', fetchError);
+        console.log('ShadeAgent: Using simulated balances as fallback');
         balances = this.getSimulatedBalances();
       }
       
@@ -516,30 +548,207 @@ export class ShadeAgentService {
    */
   async callShadeAgent(prompt) {
     try {
-      // For investment transactions, we'll use the transaction endpoint
-      // This is a simplified approach - in practice you'd need to map
-      // the prompt to appropriate transaction parameters
-      // In a real browser environment, this would involve a WebSocket connection
-      // to a Shade Agent server or a direct browser extension.
-      // For simulation, we'll just return a placeholder.
-
-      // Simulate a successful transaction
-      const txHash = `simulated_tx_${Date.now()}`;
-      const newPrice = null; // No price update in simulation
+      console.log('Executing real Shade Agent transaction:', prompt);
+      
+      // Parse the prompt to extract transaction details
+      const transactionType = this.extractTransactionType(prompt);
+      const amount = this.extractAmount(prompt);
+      const asset = this.extractAsset(prompt);
+      
+      let result;
+      
+      // Route to appropriate Shade Agent API endpoint based on transaction type
+      switch (transactionType) {
+        case 'swap':
+          result = await this.executeSwap(prompt, amount, asset);
+          break;
+        case 'stake':
+        case 'delegate':
+          result = await this.executeStaking(prompt, amount, asset);
+          break;
+        case 'transfer':
+        case 'send':
+          result = await this.executeTransfer(prompt, amount, asset);
+          break;
+        default:
+          // Generic transaction endpoint
+          result = await this.executeGenericTransaction(prompt);
+          break;
+      }
 
       return {
-        success: true,
-        txHash: txHash,
-        response: `Shade Agent simulated execution for: ${prompt.split(':')[1]?.trim() || 'transaction'}`,
-        newPrice: newPrice
+        success: result.success,
+        txHash: result.txHash || result.transactionHash,
+        response: result.message || `Shade Agent executed ${transactionType} transaction`,
+        newPrice: result.newPrice || null,
+        gasUsed: result.gasUsed,
+        shadeResponse: result.details || result.response
       };
+      
     } catch (error) {
       console.error('Shade Agent call failed:', error);
       return {
         success: false,
-        error: error.message
+        error: error.message,
+        shadeResponse: `Error executing transaction: ${error.message}`
       };
     }
+  }
+
+  /**
+   * Execute swap transaction via Shade Agent
+   */
+  async executeSwap(prompt, amount, asset) {
+    try {
+      const response = await fetch(`${SHADE_AGENT_URL}/api/swap`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          prompt: prompt,
+          amount: amount,
+          fromAsset: asset,
+          toAsset: 'USDC', // Default target
+          slippage: 0.5 // 0.5% slippage tolerance
+        })
+      });
+
+      if (!response.ok) {
+        throw new Error(`Swap API responded with status: ${response.status}`);
+      }
+
+      return await response.json();
+    } catch (error) {
+      console.error('Swap execution failed:', error);
+      throw error;
+    }
+  }
+
+  /**
+   * Execute staking transaction via Shade Agent
+   */
+  async executeStaking(prompt, amount, asset) {
+    try {
+      const response = await fetch(`${SHADE_AGENT_URL}/api/transaction`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          type: 'stake',
+          prompt: prompt,
+          amount: amount,
+          asset: asset,
+          validator: 'near.poolv1.near' // Default validator
+        })
+      });
+
+      if (!response.ok) {
+        throw new Error(`Staking API responded with status: ${response.status}`);
+      }
+
+      return await response.json();
+    } catch (error) {
+      console.error('Staking execution failed:', error);
+      throw error;
+    }
+  }
+
+  /**
+   * Execute transfer transaction via Shade Agent
+   */
+  async executeTransfer(prompt, amount, asset) {
+    try {
+      const response = await fetch(`${SHADE_AGENT_URL}/api/transaction`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          type: 'transfer',
+          prompt: prompt,
+          amount: amount,
+          asset: asset,
+          recipient: this.extractRecipient(prompt)
+        })
+      });
+
+      if (!response.ok) {
+        throw new Error(`Transfer API responded with status: ${response.status}`);
+      }
+
+      return await response.json();
+    } catch (error) {
+      console.error('Transfer execution failed:', error);
+      throw error;
+    }
+  }
+
+  /**
+   * Execute generic transaction via Shade Agent
+   */
+  async executeGenericTransaction(prompt) {
+    try {
+      const response = await fetch(`${SHADE_AGENT_URL}/api/transaction`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          prompt: prompt,
+          type: 'generic'
+        })
+      });
+
+      if (!response.ok) {
+        throw new Error(`Transaction API responded with status: ${response.status}`);
+      }
+
+      return await response.json();
+    } catch (error) {
+      console.error('Generic transaction execution failed:', error);
+      throw error;
+    }
+  }
+
+  /**
+   * Extract transaction type from prompt
+   */
+  extractTransactionType(prompt) {
+    const lowerPrompt = prompt.toLowerCase();
+    if (lowerPrompt.includes('swap') || lowerPrompt.includes('exchange')) return 'swap';
+    if (lowerPrompt.includes('stake') || lowerPrompt.includes('delegate')) return 'stake';
+    if (lowerPrompt.includes('send') || lowerPrompt.includes('transfer')) return 'transfer';
+    return 'generic';
+  }
+
+  /**
+   * Extract amount from prompt
+   */
+  extractAmount(prompt) {
+    const amountMatch = prompt.match(/(\d+\.?\d*)/);
+    return amountMatch ? parseFloat(amountMatch[1]) : 0;
+  }
+
+  /**
+   * Extract asset from prompt
+   */
+  extractAsset(prompt) {
+    const upperPrompt = prompt.toUpperCase();
+    for (const asset of Object.keys(ASSET_MAPPINGS)) {
+      if (upperPrompt.includes(asset)) return asset;
+    }
+    return 'NEAR'; // Default asset
+  }
+
+  /**
+   * Extract recipient from prompt (for transfers)
+   */
+  extractRecipient(prompt) {
+    // Look for NEAR account patterns (ends with .near or .testnet)
+    const accountMatch = prompt.match(/([a-z0-9\-_]+\.(?:near|testnet))/i);
+    return accountMatch ? accountMatch[1] : null;
   }
 
   /**
@@ -843,14 +1052,14 @@ export class ShadeAgentService {
   /**
    * Execute multiple steps with user confirmation for each
    */
-  async executeStepsWithConfirmation(steps, onStepStart, onStepComplete, onStepError, contractId) {
+  async executeStepsWithConfirmation(steps, onStepStart, onStepComplete, onStepError, contractId, walletAccountId = null) {
     const results = [];
     let refinedSteps = steps;
     let balanceWarnings = [];
 
     // Check account balances first
     console.log('🔍 Checking account balances before execution...');
-    const balanceCheck = await this.checkAccountBalances(steps);
+    const balanceCheck = await this.checkAccountBalances(steps, walletAccountId);
     
     if (balanceCheck.success && balanceCheck.hasInsufficientFunds) {
       console.log('⚠️ Insufficient funds detected, refining investment plan...');

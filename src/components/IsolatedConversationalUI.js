@@ -234,18 +234,18 @@ const IsolatedConversationalUI = memo(() => {
       const selector = await setupWalletSelector({
         network: "testnet",
         modules: [
-          setupMeteorWallet(),
-          setupEthereumWallets({ wagmiConfig: wagmiAdapter.wagmiConfig, web3Modal }),
-          setupBitteWallet(),
-          setupMeteorWalletApp({ contractId: "test.testnet" }),
-          setupHotWallet(),
-          setupLedger(),
-          setupSender(),
-          setupHereWallet(),
-          setupNearMobileWallet(),
-          setupWelldoneWallet(),
-          setupMyNearWallet(),
-          setupNearWallet(),
+          await setupMeteorWallet(),
+          await setupEthereumWallets({ wagmiConfig: wagmiAdapter.wagmiConfig, web3Modal }),
+          await setupBitteWallet(),
+          await setupMeteorWalletApp({ contractId: "test.testnet" }),
+          await setupHotWallet(),
+          await setupLedger(),
+          await setupSender(),
+          await setupHereWallet(),
+          await setupNearMobileWallet(),
+          await setupWelldoneWallet(),
+          await setupMyNearWallet(),
+          await setupNearWallet(),
         ],
       });
 
@@ -294,7 +294,16 @@ const IsolatedConversationalUI = memo(() => {
       timestamp: new Date(),
       ...extra
     };
-    setMessages(prev => [...prev, newMessage]);
+    
+    // If this is a wallet success message, defer it to avoid interfering with form input
+    if (extra.isSuccess && content.includes('Wallet Connected Successfully')) {
+      setTimeout(() => {
+        setMessages(prev => [...prev, newMessage]);
+      }, 100); // Delay to allow form to maintain focus
+    } else {
+      setMessages(prev => [...prev, newMessage]);
+    }
+    
     return newMessage.id;
   }, []);
 
@@ -546,82 +555,115 @@ const IsolatedConversationalUI = memo(() => {
     });
 
     try {
-      // Get actual wallet balances
-      const portfolioBalance = await chainAbstraction.getPortfolioBalance();
-      const realBalances = {};
+      // Get actual wallet balances from the portfolio API
+      const portfolioUrl = `http://localhost:3001/api/portfolio?walletAccountId=${encodeURIComponent(localAccountId)}`;
+      const frontendCallId = Date.now();
+      console.log(`Frontend [${frontendCallId}]: Calling portfolio API:`, portfolioUrl);
+      console.log(`Frontend [${frontendCallId}]: Using wallet account ID:`, localAccountId);
+      console.log(`Frontend [${frontendCallId}]: Timestamp:`, new Date().toISOString());
       
-      // Convert portfolio balance format to simple balance format
-      Object.entries(portfolioBalance).forEach(([chain, data]) => {
-        if (data.balance && !data.error) {
-          realBalances[data.currency] = parseFloat(data.balance);
-        }
-      });
-
-      // Check if current plan is feasible with real balances
-      const balanceCheck = await shadeAgent.checkAccountBalances(steps);
-      if (balanceCheck.success) {
-        // Override with real wallet balances
-        balanceCheck.balances = { ...balanceCheck.balances, ...realBalances };
+      const portfolioResponse = await fetch(portfolioUrl);
+      let realBalances = {};
+      let portfolioData = null;
+      
+      if (portfolioResponse.ok) {
+        portfolioData = await portfolioResponse.json();
+        console.log(`Frontend [${frontendCallId}]: Portfolio API response:`, portfolioData);
         
-        // Re-check with real balances
-        let hasInsufficientFunds = false;
-        for (const check of balanceCheck.checks) {
-          const realBalance = realBalances[check.asset] || 0;
-          if (realBalance < check.required) {
-            hasInsufficientFunds = true;
-            check.available = realBalance;
-            check.sufficient = false;
-            check.difference = realBalance - check.required;
-          }
-        }
-        balanceCheck.hasInsufficientFunds = hasInsufficientFunds;
-      }
-
-      if (balanceCheck.success && balanceCheck.hasInsufficientFunds) {
-        // Refine plan based on real balances
-        const refinement = await shadeAgent.refineInvestmentPlan(steps, balanceCheck.checks);
-        
-        if (refinement.success && refinement.refinedSteps.length === 0) {
-          // No steps can be executed - analyze assets and suggest alternatives
-          const assetAnalysis = await assetManagement.analyzeCurrentAssets(realBalances, currentPreview.originalRequest || 'investment');
-          
-          if (assetAnalysis.success && assetAnalysis.alternatives.length > 0) {
-            const recommended = assetAnalysis.recommendation;
-            const alternativeText = assetAnalysis.alternatives.map(alt => 
-              `**${alt.title}**\n${alt.description}\n• ${alt.actions.length} action${alt.actions.length !== 1 ? 's' : ''} available`
-            ).join('\n\n');
-            
-            updateMessage(walletCheckId, {
-              content: `🎯 Smart Investment Alternatives\n\nYour current assets (${formatCurrency(assetAnalysis.currentValue)}) can still achieve your investment goals! Here are your options:\n\n${alternativeText}\n\n💡 **Recommended**: ${recommended.title}\n${recommended.description}\n\nReply with:\n• "Use stablecoins" - Invest with existing stablecoins\n• "Swap assets" - Convert current assets\n• "Buy tokens" - Purchase with fiat currency\n• "Show alternative plan" - See detailed alternative strategy`,
-              isLoading: false
-            });
-          } else {
-            updateMessage(walletCheckId, {
-              content: `💡 Alternative Investment Plan Needed\n\nYour current wallet doesn't have sufficient assets for this plan. Here's what I found:\n\n${refinement.warnings.map(w => `• ${w.message}`).join('\n')}\n\n🛒 **Recommendations:**\n• Buy tokens: Use fiat to purchase the required assets\n• Swap tokens: Convert existing assets to what you need\n• Adjust goals: Let me create a plan with your current assets\n\nWould you like me to help you buy tokens, swap assets, or create an alternative plan?`,
-              isLoading: false
-            });
-          }
-          return;
-        } else if (refinement.success && refinement.refinedSteps.length > 0) {
-          // Show refined plan
-          const warningMessages = refinement.warnings.map(w => `⚠️ ${w.message}`).join('\n');
-          updateMessage(walletCheckId, {
-            content: `🎯 Plan Optimized for Your Wallet\n\n${warningMessages}\n\n✅ Proceeding with ${refinement.refinedSteps.length} optimized steps based on your available balances.`,
-            isLoading: false
-          });
-          
-          // Update current preview with refined steps
-          setCurrentPreview({
-            ...currentPreview,
-            steps: refinement.refinedSteps,
-            transactions: refinement.refinedSteps
+        // Convert portfolio response to balance format
+        if (portfolioData.wallets && Array.isArray(portfolioData.wallets)) {
+          portfolioData.wallets.forEach(wallet => {
+            if (wallet.currency && wallet.balance && !wallet.error) {
+              realBalances[wallet.currency] = parseFloat(wallet.balance);
+            }
           });
         }
       } else {
-        updateMessage(walletCheckId, {
-          content: `✅ Wallet balance check complete! Your plan is fully executable with your current assets.`,
-          isLoading: false
+        console.warn('Portfolio API call failed, falling back to chain abstraction');
+        // Fallback to existing chain abstraction method
+        const portfolioBalance = await chainAbstraction.getPortfolioBalance();
+        
+        Object.entries(portfolioBalance).forEach(([chain, data]) => {
+          if (data.balance && !data.error) {
+            realBalances[data.currency] = parseFloat(data.balance);
+          }
         });
+      }
+
+      console.log('Real wallet balances:', realBalances);
+
+      // Calculate total required funds for the investment plan
+      let totalRequired = 0;
+      const requiredAssets = {};
+      
+      steps.forEach(step => {
+        if (step.amount && step.asset) {
+          const amount = parseFloat(step.amount) || 0;
+          if (amount > 0) {
+            requiredAssets[step.asset] = (requiredAssets[step.asset] || 0) + amount;
+            
+            // Convert to USD for total calculation (simplified)
+            if (step.asset === 'USD' || step.asset === 'USDC' || step.asset === 'USDT') {
+              totalRequired += amount;
+            } else {
+              // For other assets, use a rough conversion or treat as significant amount
+              totalRequired += amount * 10; // Rough estimate
+            }
+          }
+        }
+      });
+
+      console.log('Required assets:', requiredAssets);
+      console.log('Total required (estimated USD):', totalRequired);
+
+      // Check if we have sufficient balances for each required asset
+      let hasInsufficientFunds = false;
+      const insufficientAssets = [];
+      
+      Object.entries(requiredAssets).forEach(([asset, required]) => {
+        const available = realBalances[asset] || 0;
+        if (available < required) {
+          hasInsufficientFunds = true;
+          insufficientAssets.push({
+            asset,
+            required,
+            available,
+            shortfall: required - available
+          });
+        }
+      });
+
+      if (hasInsufficientFunds) {
+        // Show detailed insufficient funds message
+        const insufficientText = insufficientAssets.map(item => 
+          `• ${item.asset}: Need ${item.required}, have ${item.available} (short ${item.shortfall.toFixed(6)})`
+        ).join('\n');
+        
+        const totalAvailableUSD = portfolioData ? portfolioData.totalBalanceUSD : 0;
+        
+        updateMessage(walletCheckId, {
+          content: `❌ Insufficient Funds Detected\n\nYour current wallet balance is insufficient for this investment plan:\n\n**Current Portfolio:**\n• Total Value: $${totalAvailableUSD.toFixed(2)} USD\n• NEAR Balance: ${realBalances.NEAR || 0} NEAR\n\n**Required Assets:**\n${insufficientText}\n\n🛒 **Options:**\n• Reduce investment amounts\n• Buy more tokens through fiat on-ramps\n• Use alternative investment strategy\n• Swap existing assets\n\nWould you like me to create an alternative plan with your current balance?`,
+          isLoading: false,
+          isError: true
+        });
+        return;
+      } else {
+        // Check if we actually have meaningful balances
+        const totalBalance = Object.values(realBalances).reduce((sum, bal) => sum + (bal || 0), 0);
+        const totalBalanceUSD = portfolioData ? portfolioData.totalBalanceUSD : 0;
+        
+        if (totalBalance > 0) {
+          updateMessage(walletCheckId, {
+            content: `✅ Wallet Balance Check Complete!\n\nYour connected wallet has sufficient funds for this investment plan:\n\n**Portfolio Summary:**\n• Total Value: $${totalBalanceUSD.toFixed(2)} USD\n• NEAR Balance: ${realBalances.NEAR || 0} NEAR\n• Other Assets: ${Object.keys(realBalances).filter(k => k !== 'NEAR').length} currencies\n\n🚀 Your plan is fully executable with your current assets!`,
+            isLoading: false,
+            isSuccess: true
+          });
+        } else {
+          updateMessage(walletCheckId, {
+            content: `⚠️ Low Balance Warning\n\nYour wallet appears to have very low or zero balances. This investment plan may not be executable.\n\n🛒 **Recommendations:**\n• Purchase tokens using fiat on-ramps\n• Transfer funds from another wallet\n• Reduce investment amounts\n\nProceed with caution.`,
+            isLoading: false
+          });
+        }
       }
     } catch (error) {
       console.error('Wallet balance check failed:', error);
@@ -632,7 +674,7 @@ const IsolatedConversationalUI = memo(() => {
     }
 
     // Add small delay before starting execution
-    await new Promise(resolve => setTimeout(resolve, 2000));
+    await new Promise(resolve => setTimeout(resolve, 500));
 
     // Initial execution message
     const executionId = addMessage('bot', `🚀 Starting execution of ${totalSteps} steps via NEAR Shade Agent...`, { 
@@ -648,6 +690,7 @@ const IsolatedConversationalUI = memo(() => {
         steps,
         // onStepStart callback
         async (step, stepIndex, totalSteps) => {
+        console.log(steps, 'Bakari steps');
           // Handle balance warnings
           if (step.type === 'balance_warning') {
             const warningMessages = step.warnings.map(w => `⚠️ ${w.message}`).join('\n');
@@ -702,7 +745,9 @@ const IsolatedConversationalUI = memo(() => {
             content: `🚀 Executing via Shade Agent... (${completedSteps}/${totalSteps} completed, ${failedSteps} failed)`,
             isLoading: stepIndex < totalSteps - 1
           });
-        }
+        },
+        null, // contractId parameter (not used)
+        localAccountId // Pass the connected wallet account ID
       );
 
       // Final execution result

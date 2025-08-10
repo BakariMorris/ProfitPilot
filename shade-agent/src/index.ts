@@ -14,6 +14,7 @@ import ethAccount from "./routes/ethAccount";
 import agentAccount from "./routes/agentAccount";
 import transaction from "./routes/transaction";
 import swap from "./routes/swap";
+import portfolio from "./routes/portfolio";
 
 const app = new Hono();
 
@@ -21,6 +22,8 @@ const app = new Hono();
 app.use(cors({
   origin: ["http://localhost:3000", "http://localhost:3001", "http://localhost:3002"],
   credentials: true,
+  allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With'],
+  methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
 }));
 
 // Health check
@@ -31,6 +34,7 @@ app.route("/api/eth-account", ethAccount);
 app.route("/api/agent-account", agentAccount);
 app.route("/api/transaction", transaction);
 app.route("/api/swap", swap);
+app.route("/api/portfolio", portfolio);
 
 // Start the server
 const port = Number(process.env.SHADE_AGENT_PORT || "3001");
