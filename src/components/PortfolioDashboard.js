@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { LineChart, Line, PieChart as RechartsPieChart, Cell, ResponsiveContainer, XAxis, YAxis, Tooltip } from 'recharts';
 import { chainAbstraction } from '../services/chain-abstraction';
+import { formatCurrency, formatBalance, formatPercentage, formatCompact } from '../utils/formatNumber';
 
 const PortfolioDashboard = () => {
   const [portfolio, setPortfolio] = useState(null);
@@ -168,7 +169,7 @@ const PortfolioDashboard = () => {
           <div className="flex items-center justify-between">
             <div>
               <p className="text-blue-100 text-sm">Total Portfolio Value</p>
-              <p className="text-2xl font-bold">${totalValue.toFixed(2)}</p>
+              <p className="text-2xl font-bold">{formatCurrency(totalValue)}</p>
             </div>
             <DollarSign className="w-8 h-8 text-blue-200" />
           </div>
@@ -188,10 +189,10 @@ const PortfolioDashboard = () => {
               <p className="text-sm opacity-75">24h Change</p>
               <div className="flex items-center space-x-1">
                 <p className="text-xl font-bold">
-                  {dayChange.isPositive ? '+' : '-'}${dayChange.amount.toFixed(2)}
+                  {dayChange.isPositive ? '+' : '-'}{formatCurrency(dayChange.amount)}
                 </p>
                 <span className="text-sm">
-                  ({dayChange.percentage.toFixed(1)}%)
+                  ({formatPercentage(dayChange.percentage, 1)})
                 </span>
               </div>
             </div>
@@ -234,7 +235,7 @@ const PortfolioDashboard = () => {
               <XAxis dataKey="date" hide />
               <YAxis hide />
               <Tooltip 
-                formatter={(value) => [`$${value.toFixed(2)}`, 'Portfolio Value']}
+                formatter={(value) => [formatCurrency(value), 'Portfolio Value']}
                 labelFormatter={(label) => `Date: ${label}`}
               />
               <Line 
@@ -270,7 +271,7 @@ const PortfolioDashboard = () => {
                     <Cell key={`cell-${index}`} fill={entry.color} />
                   ))}
                 </Pie>
-                <Tooltip formatter={(value) => `$${value.toFixed(2)}`} />
+                <Tooltip formatter={(value) => formatCurrency(value)} />
               </RechartsPieChart>
             </ResponsiveContainer>
             <div className="flex-1 ml-4 space-y-2">
@@ -284,9 +285,9 @@ const PortfolioDashboard = () => {
                     <span className="text-sm font-medium">{chain.name}</span>
                   </div>
                   <div className="text-right">
-                    <div className="text-sm font-bold">{chain.percentage.toFixed(1)}%</div>
+                    <div className="text-sm font-bold">{formatPercentage(chain.percentage, 1)}</div>
                     <div className="text-xs text-gray-500">
-                      {chain.balance} {chain.currency}
+                      {formatBalance(chain.balance, chain.currency)}
                     </div>
                   </div>
                 </div>
@@ -327,10 +328,10 @@ const PortfolioDashboard = () => {
               ) : (
                 <>
                   <p className="font-semibold text-gray-900">
-                    {data.balance} {data.currency}
+                    {formatBalance(data.balance, data.currency)}
                   </p>
                   <p className="text-sm text-gray-500">
-                    ≈ ${((parseFloat(data.balance) || 0) * 2.5).toFixed(2)}
+                    ≈ {formatCurrency((parseFloat(data.balance) || 0) * 2.5)}
                   </p>
                 </>
               )}

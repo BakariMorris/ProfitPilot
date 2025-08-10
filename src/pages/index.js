@@ -1,17 +1,62 @@
-import React, { useState, useEffect, useCallback, memo } from 'react';
+import React, { useState, useEffect, useCallback, memo, useRef } from 'react';
 import { useWalletSelector } from '@near-wallet-selector/react-hook';
 import { Toaster } from 'react-hot-toast';
 import toast from 'react-hot-toast';
 import IsolatedConversationalUI from '@/components/IsolatedConversationalUI';
 import PortfolioDashboard from '@/components/PortfolioDashboard';
 import { chainAbstraction } from '@/services/chain-abstraction';
+import "@near-wallet-selector/modal-ui/styles.css"
+import { setupWalletSelector } from "@near-wallet-selector/core";
+import { setupModal } from "@near-wallet-selector/modal-ui";
+import { setupMyNearWallet } from "@near-wallet-selector/my-near-wallet";
+import { setupMeteorWallet } from "@near-wallet-selector/meteor-wallet";
+import { setupMeteorWalletApp } from "@near-wallet-selector/meteor-wallet-app";
+import { setupBitteWallet } from "@near-wallet-selector/bitte-wallet";
+import { setupEthereumWallets } from "@near-wallet-selector/ethereum-wallets";
+import { setupHotWallet } from "@near-wallet-selector/hot-wallet";
+import { setupLedger } from "@near-wallet-selector/ledger";
+import { setupSender } from "@near-wallet-selector/sender";
+import { setupHereWallet } from "@near-wallet-selector/here-wallet";
+import { setupNearMobileWallet } from "@near-wallet-selector/near-mobile-wallet";
+import { setupWelldoneWallet } from "@near-wallet-selector/welldone-wallet";
+import { setupNearWallet } from "@near-wallet-selector/near-wallet";
+import { wagmiAdapter, web3Modal } from "@/wallets/web3modal";
 
 export default function Home() {
   const [activeTab, setActiveTab] = useState('chat');
   const [isInitialized, setIsInitialized] = useState(false);
-  const { selector, modal, accounts, accountId, isSignedIn } = useWalletSelector();
-
+  const [walletConnectReady, setWalletConnectReady] = useState(false);
+  const { accounts, accountId, isSignedIn } = useWalletSelector();
+  
+  const modalRef = useRef(null);
   useEffect(() => {
+    const initializeWalletSelect = async () => {
+      const selector = await setupWalletSelector({
+        network: "testnet",
+        modules: [
+          setupMeteorWallet(),
+          setupEthereumWallets({ wagmiConfig: wagmiAdapter.wagmiConfig, web3Modal }),
+          setupBitteWallet(),
+          setupMeteorWalletApp({ contractId: "test.testnet" }),
+          setupHotWallet(),
+          setupLedger(),
+          setupSender(),
+          setupHereWallet(),
+          setupNearMobileWallet(),
+          setupWelldoneWallet(),
+          setupMyNearWallet(),
+          setupNearWallet(),
+        ],
+      });
+
+      
+      modalRef.current = await setupModal(selector, {
+        contractId: "test.testnet",
+      });
+      console.log(modalRef.current, 'Bakari modal');
+      setWalletConnectReady(true);
+    };
+
     const initializeChainAbstraction = async () => {
       try {
         const result = await chainAbstraction.initialize();
@@ -24,6 +69,7 @@ export default function Home() {
     };
 
     initializeChainAbstraction();
+    initializeWalletSelect();
   }, []);
 
   useEffect(() => {
@@ -38,7 +84,13 @@ export default function Home() {
       await wallet.signOut();
       toast.success('Wallet disconnected');
     } else {
-      modal.show();
+      console.log('The actual modal', modalRef.current);
+      if (modalRef.current) {
+        modalRef.current.show();
+      } else {
+        console.warn('Modal not available');
+        toast.error('Wallet connection not ready');
+      }
     }
   };
 
@@ -49,7 +101,7 @@ export default function Home() {
   const TabButton = memo(({ id, label, icon, isActive }) => (
     <button
       onClick={() => handleTabChange(id)}
-      className={`flex items-center space-x-2 px-3 py-1 rounded-lg font-medium transition-colors ${
+      className={`flex items-center space-x-2 pxW-3 py-1 rounded-lg font-medium transition-colors ${
         isActive
           ? 'bg-blue-500 text-white'
           : 'bg-secondary text-muted-foreground hover:bg-muted'
@@ -131,7 +183,7 @@ export default function Home() {
                   🟢 {accountId ? accountId.length > 20 ? `${accountId.slice(0, 8)}...${accountId.slice(-8)}` : accountId : 'Connected'}
                 </span>
               ) : (
-                '🟡 Connect Wallet'
+                (walletConnectReady) ?  '🟡 Connect Wallet' : 'Initializing Wallet'
               )}
             </button>
           </div>

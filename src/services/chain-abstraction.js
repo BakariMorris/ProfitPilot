@@ -1,4 +1,7 @@
-import { connect, keyStores, WalletConnection } from 'near-api-js';
+import { Account } from '@near-js/accounts';
+import { JsonRpcProvider } from '@near-js/providers';
+import { KeyPairSigner } from '@near-js/signers';
+import { NEAR } from '@near-js/tokens';
 import { setupWalletSelector } from '@near-wallet-selector/core';
 import { setupModal } from '@near-wallet-selector/modal-ui';
 import { setupMyNearWallet } from '@near-wallet-selector/my-near-wallet';
@@ -29,17 +32,14 @@ export class ChainAbstractionService {
   }
 
   async initializeNEAR() {
-    const nearConfig = {
-      networkId: process.env.NEXT_PUBLIC_NEAR_NETWORK || 'testnet',
-      keyStore: new keyStores.BrowserLocalStorageKeyStore(),
-      nodeUrl: process.env.NEXT_PUBLIC_NEAR_RPC_URL || 'https://rpc.testnet.near.org',
-      walletUrl: process.env.NEXT_PUBLIC_NEAR_WALLET_URL || 'https://wallet.testnet.near.org',
-      helperUrl: process.env.NEXT_PUBLIC_NEAR_HELPER_URL || 'https://helper.testnet.near.org',
-    };
-
-    this.nearConnection = await connect(nearConfig);
+    const network = process.env.NEXT_PUBLIC_NEAR_NETWORK || 'testnet';
+    const rpcUrl = process.env.NEXT_PUBLIC_NEAR_RPC_URL || 
+      (network === 'mainnet' ? 'https://rpc.mainnet.fastnear.com' : 'https://rpc.testnet.fastnear.com');
+    
+    this.nearProvider = new JsonRpcProvider({ url: rpcUrl });
+    
     this.activeChains.set('near', {
-      connection: this.nearConnection,
+      provider: this.nearProvider,
       status: 'connected'
     });
   }
@@ -118,8 +118,16 @@ export class ChainAbstractionService {
 
   async nearSwapTokens(action) {
     const contractId = 'ref-finance-101.testnet';
+    const accountId = await this.getAccountId();
     
-    const result = await this.nearConnection.account(await this.getAccountId()).functionCall({
+    if (!accountId) {
+      throw new Error('No account connected');
+    }
+
+    // Create account instance with provider
+    const account = new Account(accountId, this.nearProvider);
+    
+    const result = await account.callFunction({
       contractId,
       methodName: 'swap',
       args: {
@@ -145,8 +153,16 @@ export class ChainAbstractionService {
 
   async nearStakeTokens(action) {
     const validatorId = 'astro-stakers.poolv1.near';
+    const accountId = await this.getAccountId();
     
-    const result = await this.nearConnection.account(await this.getAccountId()).functionCall({
+    if (!accountId) {
+      throw new Error('No account connected');
+    }
+
+    // Create account instance with provider
+    const account = new Account(accountId, this.nearProvider);
+    
+    const result = await account.callFunction({
       contractId: validatorId,
       methodName: 'deposit_and_stake',
       args: {},
@@ -191,7 +207,7 @@ export class ChainAbstractionService {
   }
 
   parseAmount(amount) {
-    return (amount * Math.pow(10, 24)).toString();
+    return NEAR.toUnits(amount.toString());
   }
 
   getPoolId(asset) {
@@ -249,11 +265,11 @@ export class ChainAbstractionService {
       const accountId = await this.getAccountId();
       if (!accountId) return { balance: '0', tokens: [] };
 
-      const account = this.nearConnection.account(accountId);
+      const account = new Account(accountId, this.nearProvider);
       const balance = await account.getAccountBalance();
       
       return {
-        balance: (parseFloat(balance.available) / Math.pow(10, 24)).toFixed(4),
+        balance: NEAR.toDecimal(balance.available),
         currency: 'NEAR',
         tokens: []
       };

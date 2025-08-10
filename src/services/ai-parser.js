@@ -33,7 +33,8 @@ JSON Structure Required:
       "asset": "ETH" | "SOL" | "USDC" | "BTC" | "NEAR" | etc,
       "amount": number,
       "amountType": "fixed" | "percentage",
-      "chain": "ethereum" | "solana" | "near" | "polygon" | "arbitrum" | "optimism",
+      "chain": "ethereum" | "solana" | "near" | "polygon" | "arbitrum" | "optimism" | null (use null for hold transactions),
+      "note": "For hold transactions, set chain to null - holdings are chain-agnostic",
       "profitReason": "Why this action maximizes profit",
       "expectedYield": "estimated APY or profit potential",
       "details": {
@@ -96,13 +97,42 @@ Output: {
     {"priority": 2, "type": "yield_farm", "asset": "USDC", "amount": 250, "amountType": "fixed", "chain": "polygon", "profitReason": "AAVE lending offers 8-12% APY on stablecoins", "expectedYield": "10%", "details": {"protocol": "Aave", "compound": true}},
     {"priority": 3, "type": "liquidity_provide", "asset": "SOL", "amount": 200, "amountType": "fixed", "chain": "solana", "profitReason": "High volume SOL/USDC pair offers LP rewards", "expectedYield": "15%", "details": {"liquidityPair": "SOL/USDC", "protocol": "Raydium"}},
     {"priority": 4, "type": "stake", "asset": "NEAR", "amount": 150, "amountType": "fixed", "chain": "near", "profitReason": "NEAR staking offers 10-12% rewards", "expectedYield": "11%", "details": {"stakingProtocol": "Native", "compound": false}},
-    {"priority": 5, "type": "hold", "asset": "USDC", "amount": 100, "amountType": "fixed", "chain": "ethereum", "profitReason": "Emergency fund for opportunities", "expectedYield": "0%", "details": {}}
+    {"priority": 5, "type": "hold", "asset": "USDC", "amount": 100, "amountType": "fixed", "chain": null, "profitReason": "Emergency fund for opportunities", "expectedYield": "0%", "details": {}}
+
+Input: "Swap 50 NEAR to ETH"
+Output: {
+  "strategy": {
+    "objective": "Convert NEAR tokens to ETH for portfolio rebalancing",
+    "riskLevel": "low",
+    "expectedAPY": "0%",
+    "timeHorizon": "short"
+  },
+  "actions": [
+    {"priority": 1, "type": "swap", "asset": "NEAR", "amount": 50, "amountType": "fixed", "chain": "near", "profitReason": "Cross-chain swap using NEAR Intents for best rates", "expectedYield": "0%", "details": {"targetAsset": "ETH", "protocol": "NEAR Intents"}}
   ],
-  "totalAmount": 1000,
+  "totalAmount": 50,
+  "currency": "NEAR",
+  "allocation": {"majorAssets": "100%"},
+  "riskMitigation": ["Using established cross-chain bridge"],
+  "profitOptimizations": ["Optimal routing through NEAR Intents"]
+}
+
+Input: "Convert $500 USDC to NEAR tokens"
+Output: {
+  "strategy": {
+    "objective": "Convert USDC to NEAR tokens for ecosystem participation",
+    "riskLevel": "medium",
+    "expectedAPY": "0%",
+    "timeHorizon": "short"
+  },
+  "actions": [
+    {"priority": 1, "type": "swap", "asset": "USDC", "amount": 500, "amountType": "fixed", "chain": "near", "profitReason": "Access NEAR ecosystem opportunities", "expectedYield": "0%", "details": {"targetAsset": "NEAR", "protocol": "NEAR Intents"}}
+  ],
+  "totalAmount": 500,
   "currency": "USD",
-  "allocation": {"stablecoins": "35%", "majorAssets": "30%", "altcoins": "20%", "defi": "15%"},
-  "riskMitigation": ["Multi-chain diversification", "Stablecoin buffer", "Liquid staking for flexibility"],
-  "profitOptimizations": ["Auto-compounding where available", "High-yield DeFi protocols", "Cross-chain yield opportunities"]
+  "allocation": {"altcoins": "100%"},
+  "riskMitigation": ["Diversifying into NEAR ecosystem"],
+  "profitOptimizations": ["Using NEAR Intents for optimal swap rates"]
 }`;
 
     try {
@@ -155,7 +185,7 @@ Output: {
           asset: "USDC",
           amount: parseFloat(amount) * 0.2,
           amountType: "fixed",
-          chain: "ethereum"
+          chain: null
         }] : [])
       ],
       totalAmount: parseFloat(amount),
@@ -222,7 +252,7 @@ Output: {
       case 'liquidity_provide':
         return `Provide liquidity for ${action.details?.liquidityPair || `${action.asset}/USDC`} on ${action.chain}${protocolText} (Expected: ${action.expectedYield || 'Variable'} APY)`;
       case 'hold':
-        return `Hold ${action.amount} ${action.asset} in ${action.chain} wallet for ${action.profitReason || 'strategic purposes'}`;
+        return `Hold ${action.amount} ${action.asset} for ${action.profitReason || 'strategic purposes'}`;
       case 'swap':
         return `Swap ${action.amount} ${action.asset} to ${action.details?.targetAsset} on ${action.chain} (${action.profitReason || 'portfolio rebalancing'})`;
       default:

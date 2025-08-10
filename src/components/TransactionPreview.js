@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { motion } from 'framer-motion';
 import { Play, Clock, AlertTriangle, DollarSign, Zap, Shield, Edit2, Trash2, Check, X, Plus } from 'lucide-react';
+import { formatCurrency, formatTransactionAmount, formatPercentage, formatBalance } from '../utils/formatNumber';
 
 const TransactionPreview = ({ preview, onExecute, onCancel, isExecuting, onPreviewUpdate, shadeAgentStatus }) => {
   const [isModifying, setIsModifying] = useState(false);
@@ -27,6 +28,7 @@ const TransactionPreview = ({ preview, onExecute, onCancel, isExecuting, onPrevi
   };
 
   const getChainIcon = (chain) => {
+    if (!chain) return '💎'; // Diamond for hold transactions
     const icons = {
       ethereum: '⟠',
       near: 'Ⓝ',
@@ -37,6 +39,7 @@ const TransactionPreview = ({ preview, onExecute, onCancel, isExecuting, onPrevi
   };
 
   const getChainColor = (chain) => {
+    if (!chain) return 'bg-gray-500'; // Gray for hold transactions
     const colors = {
       ethereum: 'bg-blue-500',
       near: 'bg-green-500',
@@ -258,9 +261,9 @@ const TransactionPreview = ({ preview, onExecute, onCancel, isExecuting, onPrevi
                   <div className="flex-1">
                     <p className="text-sm font-medium text-gray-900">{step.description}</p>
                     <div className="flex items-center space-x-4 text-xs text-gray-500 mt-1">
-                      <span>Gas: ~${step.estimatedGas.toFixed(4)}</span>
-                      <span className="capitalize">{step.chain}</span>
-                      {step.amount && <span>{step.amount} {step.asset}</span>}
+                      <span>Gas: ~{formatCurrency(step.estimatedGas, '$', 4)}</span>
+                      <span className="capitalize">{step.chain || 'secure hold'}</span>
+                      {step.amount && <span>{formatTransactionAmount(step.amount, step.asset)}</span>}
                     </div>
                   </div>
 
@@ -337,13 +340,13 @@ const TransactionPreview = ({ preview, onExecute, onCancel, isExecuting, onPrevi
         </div>
         <div className="bg-green-50 rounded-lg p-3">
           <div className="text-lg font-semibold text-green-600">
-            {previewSteps.reduce((sum, step) => sum + (step.estimatedGas || 0), 0).toFixed(4)}
+            {formatCurrency(previewSteps.reduce((sum, step) => sum + (step.estimatedGas || 0), 0), '$', 4)}
           </div>
           <div className="text-xs text-green-500">Est. Gas ($)</div>
         </div>
         <div className="bg-purple-50 rounded-lg p-3">
           <div className="text-lg font-semibold text-purple-600">
-            ${previewSteps.reduce((sum, step) => sum + (step.amount || 0), 0)}
+            {formatCurrency(previewSteps.reduce((sum, step) => sum + (step.amount || 0), 0))}
           </div>
           <div className="text-xs text-purple-500">Total Value(USD)</div>
         </div>

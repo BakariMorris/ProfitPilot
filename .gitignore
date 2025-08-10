@@ -16,6 +16,7 @@ lerna-debug.log*
 # Production builds
 build/
 dist/
+shade-agent/dist/
 
 # Runtime data
 pids

@@ -85,8 +85,12 @@ NEXT_PUBLIC_DEMO_MODE=true
 
 4. **Run the development server**
 ```bash
-npm run dev
+pnpm dev
 ```
+
+This will automatically start both:
+- 🤖 Shade Agent server on `http://localhost:3001`
+- 🌐 Next.js frontend on `http://localhost:3000`
 
 5. **Open the application**
 Visit [http://localhost:3000](http://localhost:3000) to see the AI Investment Copilot in action!
@@ -167,24 +171,33 @@ This project showcases several cutting-edge NEAR technologies:
 ```
 src/
 ├── components/          # React components
-│   ├── ConversationalUI.js
+│   ├── IsolatedConversationalUI.js
 │   ├── TransactionPreview.js
 │   ├── PathVisualization.js
 │   └── PortfolioDashboard.js
 ├── services/           # Business logic
 │   ├── ai-parser.js
-│   └── chain-abstraction.js
+│   ├── chain-abstraction.js
+│   └── shade-agent.js
 ├── pages/              # Next.js pages
 └── styles/             # CSS styles
+shade-agent/            # Integrated Shade Agent
+├── src/
+│   ├── routes/         # API endpoints
+│   ├── utils/          # Ethereum utilities
+│   └── index.ts        # Server entry point
+└── tsconfig.json       # TypeScript config
 ```
 
 ### Available Scripts
 
 ```bash
-npm run dev      # Start development server
-npm run build    # Build for production
-npm run start    # Start production server
-npm run lint     # Run ESLint
+pnpm dev              # Start both frontend and shade agent
+pnpm frontend:dev     # Start only the frontend
+pnpm shade-agent:dev  # Start only the shade agent
+pnpm build           # Build both for production
+pnpm start           # Start both production servers
+pnpm lint            # Run ESLint
 ```
 
 ## 🤝 Contributing

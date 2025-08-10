@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
 import { ArrowRight, Circle, Zap } from 'lucide-react';
+import { formatTransactionAmount, formatCompact } from '../utils/formatNumber';
 
 const PathVisualization = ({ actions }) => {
   const [animationProgress, setAnimationProgress] = useState(0);
@@ -16,6 +17,7 @@ const PathVisualization = ({ actions }) => {
   if (!actions || actions.length === 0) return null;
 
   const getChainColor = (chain) => {
+    if (!chain) return '#6B7280'; // Gray for hold transactions
     const colors = {
       ethereum: '#627EEA',
       near: '#00C08B',
@@ -26,6 +28,7 @@ const PathVisualization = ({ actions }) => {
   };
 
   const getChainIcon = (chain) => {
+    if (!chain) return '💎'; // Diamond for hold transactions
     const icons = {
       ethereum: '⟠',
       near: 'Ⓝ',
@@ -158,10 +161,10 @@ const PathVisualization = ({ actions }) => {
                       {getActionIcon(action.type)} {action.type}
                     </div>
                     <div className="text-gray-300 mt-1">
-                      {action.amount} {action.asset}
+                      {formatTransactionAmount(action.amount, action.asset)}
                     </div>
                     <div className="text-gray-400 capitalize text-xs">
-                      {action.chain}
+                      {action.chain || 'secure hold'}
                     </div>
                   </div>
                 </div>
@@ -197,7 +200,7 @@ const PathVisualization = ({ actions }) => {
         </div>
         <div className="bg-gray-700 rounded-lg p-3">
           <div className="text-lg font-bold text-purple-400">
-            {actions.reduce((sum, a) => sum + (a.amount || 0), 0).toFixed(2)}
+            {formatCompact(actions.reduce((sum, a) => sum + (a.amount || 0), 0))}
           </div>
           <div className="text-xs text-gray-300">Total Value</div>
         </div>

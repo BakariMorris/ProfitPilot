@@ -2,13 +2,14 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { useWalletSelector } from '@near-wallet-selector/react-hook';
-
 import PPLogo from '/public/ProfitPilot.jpg';
 
 export const Navigation = () => {
-  const { signedAccountId, signIn, signOut } = useWalletSelector();
   const [action, setAction] = useState(() => { });
   const [label, setLabel] = useState('Loading...');
+  
+  const { signedAccountId, signIn, signOut } = useWalletSelector();
+  console.log('Bakari signedAccountId', signedAccountId);
 
   useEffect(() => {
     if (signedAccountId) {
