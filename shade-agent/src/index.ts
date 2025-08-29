@@ -37,7 +37,7 @@ app.route("/api/swap", swap);
 app.route("/api/portfolio", portfolio);
 
 // Start the server
-const port = Number(process.env.SHADE_AGENT_PORT || "3001");
+const port = Number(process.env.SHADE_AGENT_PORT || "3003");
 
 console.log(`🤖 Shade Agent is running on port ${port}`);
 

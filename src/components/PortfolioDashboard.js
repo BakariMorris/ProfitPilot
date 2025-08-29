@@ -10,7 +10,13 @@ import {
   DollarSign,
   Zap
 } from 'lucide-react';
-import { LineChart, Line, PieChart as RechartsPieChart, Cell, ResponsiveContainer, XAxis, YAxis, Tooltip } from 'recharts';
+import { LineChart, Line, PieChart as RechartsPieChart, Pie, Cell, ResponsiveContainer, XAxis, YAxis, Tooltip } from 'recharts';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
+import { Skeleton } from './ui/skeleton';
+import { Separator } from '@/components/ui/separator';
+import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { chainAbstraction } from '../services/chain-abstraction';
 import { formatCurrency, formatBalance, formatPercentage, formatCompact } from '../utils/formatNumber';
 
@@ -117,17 +123,25 @@ const PortfolioDashboard = () => {
 
   if (loading && !portfolio) {
     return (
-      <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
-        <div className="animate-pulse">
-          <div className="h-4 bg-gray-200 rounded w-1/4 mb-4"></div>
-          <div className="grid grid-cols-3 gap-4 mb-6">
+      <Card>
+        <CardHeader>
+          <Skeleton className="h-6 w-48" />
+          <Skeleton className="h-4 w-32" />
+        </CardHeader>
+        <CardContent className="space-y-6">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             {[1, 2, 3].map(i => (
-              <div key={i} className="h-20 bg-gray-200 rounded"></div>
+              <Card key={i}>
+                <CardContent className="p-4">
+                  <Skeleton className="h-16 w-full" />
+                </CardContent>
+              </Card>
             ))}
           </div>
-          <div className="h-40 bg-gray-200 rounded"></div>
-        </div>
-      </div>
+          <Separator />
+          <Skeleton className="h-64 w-full" />
+        </CardContent>
+      </Card>
     );
   }
 
@@ -135,126 +149,147 @@ const PortfolioDashboard = () => {
     <motion.div
       initial={{ opacity: 0, y: 20 }}
       animate={{ opacity: 1, y: 0 }}
-      className="bg-white rounded-lg shadow-sm border border-gray-200 p-6"
     >
-      {/* Header */}
-      <div className="flex items-center justify-between mb-6">
-        <div>
-          <h2 className="text-xl font-semibold text-gray-900 flex items-center">
-            <PieChart className="w-5 h-5 mr-2" />
-            Portfolio Overview
-          </h2>
-          <p className="text-sm text-gray-500">
-            Last updated: {lastUpdated?.toLocaleTimeString() || 'Never'}
-          </p>
-        </div>
-        <button
-          onClick={loadPortfolio}
-          disabled={loading}
-          className="flex items-center space-x-2 px-3 py-2 bg-blue-50 text-blue-600 rounded-lg hover:bg-blue-100 transition-colors disabled:opacity-50"
-        >
-          <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
-          <span className="text-sm">Refresh</span>
-        </button>
-      </div>
-
-      {/* Summary Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
-        {/* Total Value */}
-        <motion.div
-          initial={{ scale: 0.9, opacity: 0 }}
-          animate={{ scale: 1, opacity: 1 }}
-          className="bg-gradient-to-r from-blue-500 to-purple-600 text-white rounded-lg p-4"
-        >
+      <Card>
+        <CardHeader>
           <div className="flex items-center justify-between">
             <div>
-              <p className="text-blue-100 text-sm">Total Portfolio Value</p>
-              <p className="text-2xl font-bold">{formatCurrency(totalValue)}</p>
+              <CardTitle className="flex items-center">
+                <PieChart className="w-5 h-5 mr-2" />
+                Portfolio Overview
+              </CardTitle>
+              <CardDescription>
+                Last updated: {lastUpdated?.toLocaleTimeString() || 'Never'}
+              </CardDescription>
             </div>
-            <DollarSign className="w-8 h-8 text-blue-200" />
+            <Button
+              onClick={loadPortfolio}
+              disabled={loading}
+              variant="outline"
+              size="sm"
+            >
+              <RefreshCw className={`w-4 h-4 mr-2 ${loading ? 'animate-spin' : ''}`} />
+              Refresh
+            </Button>
           </div>
-        </motion.div>
+        </CardHeader>
+        <CardContent>
 
-        {/* Day Change */}
-        <motion.div
-          initial={{ scale: 0.9, opacity: 0 }}
-          animate={{ scale: 1, opacity: 1 }}
-          transition={{ delay: 0.1 }}
-          className={`rounded-lg p-4 ${
-            dayChange.isPositive ? 'bg-green-50 text-green-900' : 'bg-red-50 text-red-900'
-          }`}
-        >
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm opacity-75">24h Change</p>
-              <div className="flex items-center space-x-1">
-                <p className="text-xl font-bold">
-                  {dayChange.isPositive ? '+' : '-'}{formatCurrency(dayChange.amount)}
-                </p>
-                <span className="text-sm">
-                  ({formatPercentage(dayChange.percentage, 1)})
-                </span>
-              </div>
-            </div>
-            {dayChange.isPositive ? 
-              <TrendingUp className="w-8 h-8 opacity-75" /> : 
-              <TrendingDown className="w-8 h-8 opacity-75" />
-            }
+          {/* Summary Cards */}
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+            {/* Total Value */}
+            <motion.div
+              initial={{ scale: 0.9, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+            >
+              <Card className="bg-gradient-to-r from-blue-500 to-purple-600 border-0">
+                <CardContent className="p-4">
+                  <div className="flex items-center justify-between text-white">
+                    <div>
+                      <CardDescription className="text-blue-100 text-sm">Total Portfolio Value</CardDescription>
+                      <CardTitle className="text-2xl font-bold text-white">{formatCurrency(totalValue)}</CardTitle>
+                    </div>
+                    <DollarSign className="w-8 h-8 text-blue-200" />
+                  </div>
+                </CardContent>
+              </Card>
+            </motion.div>
+
+            {/* Day Change */}
+            <motion.div
+              initial={{ scale: 0.9, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              transition={{ delay: 0.1 }}
+            >
+              <Card className={dayChange.isPositive ? 'bg-green-50 dark:bg-green-950 border-green-200 dark:border-green-800' : 'bg-red-50 dark:bg-red-950 border-red-200 dark:border-red-800'}>
+                <CardContent className="p-4">
+                  <div className={`flex items-center justify-between ${
+                    dayChange.isPositive ? 'text-green-900' : 'text-red-900'
+                  }`}>
+                    <div>
+                      <CardDescription className={`text-sm ${
+                        dayChange.isPositive ? 'text-green-700 dark:text-green-300' : 'text-red-700 dark:text-red-300'
+                      }`}>24h Change</CardDescription>
+                      <div className="flex items-center space-x-1">
+                        <CardTitle className="text-xl font-bold">
+                          {dayChange.isPositive ? '+' : '-'}{formatCurrency(dayChange.amount)}
+                        </CardTitle>
+                        <Badge variant="outline" className={dayChange.isPositive ? 'border-green-300' : 'border-red-300'}>
+                          {formatPercentage(dayChange.percentage, 1)}
+                        </Badge>
+                      </div>
+                    </div>
+                    {dayChange.isPositive ? 
+                      <TrendingUp className="w-8 h-8 opacity-75" /> : 
+                      <TrendingDown className="w-8 h-8 opacity-75" />
+                    }
+                  </div>
+                </CardContent>
+              </Card>
+            </motion.div>
+
+            {/* Active Chains */}
+            <motion.div
+              initial={{ scale: 0.9, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              transition={{ delay: 0.2 }}
+            >
+              <Card className="bg-muted/50">
+                <CardContent className="p-4">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <CardDescription>Active Chains</CardDescription>
+                      <CardTitle className="text-2xl font-bold">
+                        {portfolio ? Object.keys(portfolio).length : 0}
+                      </CardTitle>
+                    </div>
+                    <Zap className="w-8 h-8 text-muted-foreground" />
+                  </div>
+                </CardContent>
+              </Card>
+            </motion.div>
           </div>
-        </motion.div>
 
-        {/* Active Chains */}
-        <motion.div
-          initial={{ scale: 0.9, opacity: 0 }}
-          animate={{ scale: 1, opacity: 1 }}
-          transition={{ delay: 0.2 }}
-          className="bg-gray-50 rounded-lg p-4"
-        >
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-gray-600 text-sm">Active Chains</p>
-              <p className="text-2xl font-bold text-gray-900">
-                {portfolio ? Object.keys(portfolio).length : 0}
-              </p>
-            </div>
-            <Zap className="w-8 h-8 text-gray-400" />
-          </div>
-        </motion.div>
-      </div>
+          {/* Charts Row */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
+            {/* Performance Chart */}
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center text-lg">
+                  <Activity className="w-5 h-5 mr-2" />
+                  Performance (7 days)
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <ResponsiveContainer width="100%" height={200}>
+                  <LineChart data={performanceData}>
+                    <XAxis dataKey="date" hide />
+                    <YAxis hide />
+                    <Tooltip 
+                      formatter={(value) => [formatCurrency(value), 'Portfolio Value']}
+                      labelFormatter={(label) => `Date: ${label}`}
+                    />
+                    <Line 
+                      type="monotone" 
+                      dataKey="value" 
+                      stroke="#3B82F6" 
+                      strokeWidth={2}
+                      dot={false}
+                    />
+                  </LineChart>
+                </ResponsiveContainer>
+              </CardContent>
+            </Card>
 
-      {/* Charts Row */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
-        {/* Performance Chart */}
-        <div className="bg-gray-50 rounded-lg p-4">
-          <h3 className="text-lg font-medium text-gray-900 mb-4 flex items-center">
-            <Activity className="w-5 h-5 mr-2" />
-            Performance (7 days)
-          </h3>
-          <ResponsiveContainer width="100%" height={200}>
-            <LineChart data={performanceData}>
-              <XAxis dataKey="date" hide />
-              <YAxis hide />
-              <Tooltip 
-                formatter={(value) => [formatCurrency(value), 'Portfolio Value']}
-                labelFormatter={(label) => `Date: ${label}`}
-              />
-              <Line 
-                type="monotone" 
-                dataKey="value" 
-                stroke="#3B82F6" 
-                strokeWidth={2}
-                dot={false}
-              />
-            </LineChart>
-          </ResponsiveContainer>
-        </div>
-
-        {/* Chain Allocation */}
-        <div className="bg-gray-50 rounded-lg p-4">
-          <h3 className="text-lg font-medium text-gray-900 mb-4 flex items-center">
-            <PieChart className="w-5 h-5 mr-2" />
-            Chain Allocation
-          </h3>
+            {/* Chain Allocation */}
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center text-lg">
+                  <PieChart className="w-5 h-5 mr-2" />
+                  Chain Allocation
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
           <div className="flex items-center justify-between h-48">
             <ResponsiveContainer width="50%" height="100%">
               <RechartsPieChart>
@@ -276,17 +311,19 @@ const PortfolioDashboard = () => {
             </ResponsiveContainer>
             <div className="flex-1 ml-4 space-y-2">
               {chainAllocation.map((chain, index) => (
-                <div key={index} className="flex items-center justify-between">
-                  <div className="flex items-center space-x-2">
+                <div key={index} className="flex items-center justify-between p-2 rounded-md bg-muted/50">
+                  <div className="flex items-center space-x-3">
                     <div 
                       className="w-3 h-3 rounded-full"
                       style={{ backgroundColor: chain.color }}
                     />
                     <span className="text-sm font-medium">{chain.name}</span>
                   </div>
-                  <div className="text-right">
-                    <div className="text-sm font-bold">{formatPercentage(chain.percentage, 1)}</div>
-                    <div className="text-xs text-gray-500">
+                  <div className="text-right space-y-1">
+                    <Badge variant="secondary" className="text-xs">
+                      {formatPercentage(chain.percentage, 1)}
+                    </Badge>
+                    <div className="text-xs text-muted-foreground">
                       {formatBalance(chain.balance, chain.currency)}
                     </div>
                   </div>
@@ -294,58 +331,65 @@ const PortfolioDashboard = () => {
               ))}
             </div>
           </div>
-        </div>
-      </div>
+              </CardContent>
+            </Card>
+          </div>
 
       {/* Chain Details */}
       <div className="space-y-3">
-        <h3 className="text-lg font-medium text-gray-900 flex items-center">
-          <Wallet className="w-5 h-5 mr-2" />
-          Chain Balances
-        </h3>
-        {portfolio && Object.entries(portfolio).map(([chain, data]) => (
-          <motion.div
-            key={chain}
-            initial={{ opacity: 0, x: -20 }}
-            animate={{ opacity: 1, x: 0 }}
-            className="flex items-center justify-between p-3 bg-gray-50 rounded-lg"
-          >
-            <div className="flex items-center space-x-3">
-              <div className="w-10 h-10 bg-gradient-to-r from-gray-400 to-gray-600 rounded-full flex items-center justify-center text-white font-bold">
-                {chain.charAt(0).toUpperCase()}
-              </div>
-              <div>
-                <p className="font-medium text-gray-900 capitalize">{chain}</p>
-                <p className="text-sm text-gray-500">
-                  {data.error ? 'Connection Error' : 'Connected'}
-                </p>
-              </div>
-            </div>
-            
-            <div className="text-right">
-              {data.error ? (
-                <p className="text-sm text-red-500">{data.error}</p>
-              ) : (
-                <>
-                  <p className="font-semibold text-gray-900">
-                    {formatBalance(data.balance, data.currency)}
-                  </p>
-                  <p className="text-sm text-gray-500">
-                    ≈ {formatCurrency((parseFloat(data.balance) || 0) * 2.5)}
-                  </p>
-                </>
-              )}
-            </div>
-          </motion.div>
-        ))}
-      </div>
+        <div className="flex items-center space-x-2">
+          <Wallet className="w-5 h-5" />
+          <h3 className="text-lg font-semibold">Chain Balances</h3>
+        </div>
+        <Separator />
+            {portfolio && Object.entries(portfolio).map(([chain, data]) => (
+              <motion.div key={chain} initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }}>
+                <Card className="bg-muted/30">
+                  <CardContent className="p-3">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center space-x-3">
+                        <Avatar className="w-10 h-10">
+                          <AvatarFallback className="bg-gradient-to-r from-muted-foreground to-primary text-primary-foreground font-bold">
+                            {chain.charAt(0).toUpperCase()}
+                          </AvatarFallback>
+                        </Avatar>
+                        <div>
+                          <CardTitle className="text-base capitalize">{chain}</CardTitle>
+                          <Badge variant={data.error ? 'destructive' : 'secondary'} className="text-xs">
+                            {data.error ? 'Connection Error' : 'Connected'}
+                          </Badge>
+                        </div>
+                      </div>
+                      
+                      <div className="text-right">
+                        {data.error ? (
+                          <p className="text-sm text-destructive">{data.error}</p>
+                        ) : (
+                          <>
+                            <div className="font-semibold">
+                              {formatBalance(data.balance, data.currency)}
+                            </div>
+                            <CardDescription className="text-sm">
+                              ≈ {formatCurrency((parseFloat(data.balance) || 0) * 2.5)}
+                            </CardDescription>
+                          </>
+                        )}
+                      </div>
+                    </div>
+                  </CardContent>
+                </Card>
+              </motion.div>
+            ))}
+          </div>
 
-      {/* Footer */}
-      <div className="mt-6 pt-4 border-t border-gray-200">
-        <p className="text-xs text-gray-500 text-center">
-          💡 This is a demo dashboard. Real implementation would connect to price feeds and display actual balances.
-        </p>
-      </div>
+          {/* Footer */}
+          <div className="mt-6 pt-4 border-t">
+            <p className="text-xs text-muted-foreground text-center">
+              💡 This is a demo dashboard. Real implementation would connect to price feeds and display actual balances.
+            </p>
+          </div>
+        </CardContent>
+      </Card>
     </motion.div>
   );
 };

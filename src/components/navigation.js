@@ -2,6 +2,8 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { useWalletSelector } from '@near-wallet-selector/react-hook';
+import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
 import PPLogo from '/public/ProfitPilot.jpg';
 
 export const Navigation = () => {
@@ -22,13 +24,27 @@ export const Navigation = () => {
   }, [signedAccountId]);
 
   return (
-    <nav className="navbar navbar-expand-lg">
-      <div className="container-fluid">
-        <Link href="/" passHref legacyBehavior>
-          <Image priority src={PPLogo} alt="NEAR" width="30" height="24" className="d-inline-block align-text-top" />
-        </Link>
-        <div className='navbar-nav pt-1'>
-          <button className="btn btn-secondary" onClick={action} > {label} </button>
+    <nav className="border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
+      <div className="container mx-auto px-4">
+        <div className="flex h-16 items-center justify-between">
+          <Link href="/" className="flex items-center space-x-2 hover:opacity-80 transition-opacity">
+            <Image priority src={PPLogo} alt="ProfitPilot" width="32" height="32" className="rounded-lg" />
+            <span className="font-bold text-lg">ProfitPilot</span>
+          </Link>
+          
+          <div className="flex items-center space-x-4">
+            <Badge variant="secondary" className="hidden sm:flex">
+              NEAR Chain Abstraction
+            </Badge>
+            
+            <Button 
+              onClick={action}
+              variant={signedAccountId ? "default" : "outline"}
+              size="sm"
+            >
+              {label}
+            </Button>
+          </div>
         </div>
       </div>
     </nav>

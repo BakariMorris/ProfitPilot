@@ -4,7 +4,7 @@
  * Makes HTTP requests to local shade agent server
  */
 
-const SHADE_AGENT_URL = process.env.NEXT_PUBLIC_SHADE_AGENT_URL || 'http://localhost:3001';
+const SHADE_AGENT_URL = process.env.NEXT_PUBLIC_SHADE_AGENT_URL || 'http://localhost:3003';
 
 // Token asset ID mappings for NEAR Intents
 const ASSET_MAPPINGS = {

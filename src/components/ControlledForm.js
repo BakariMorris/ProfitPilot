@@ -1,5 +1,7 @@
 import React, {useState} from 'react'
 import { Send } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 
 export const ControlledForm = ({handleSubmit}) => {
     
@@ -15,23 +17,21 @@ export const ControlledForm = ({handleSubmit}) => {
 
     return (
         <form onSubmit={handleLocalSubmit} className="flex space-x-3">
-            <input
+            <Input
                 type="text"
                 value={inputValue}
                 onChange={(e) => setInputValue(e.target.value)}
                 placeholder="Tell me what you'd like to invest in..."
-                className="flex-1 px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent disabled:opacity-50"
+                className="flex-1"
             />
-
-
-            <button
+            <Button
                 type="submit"
                 disabled={!inputValue.trim()}
-                className="px-6 py-2 bg-blue-500 text-white rounded-lg hover:bg-blue-600 disabled:opacity-50 disabled:cursor-not-allowed flex items-center space-x-2 transition-colors"
+                size="default"
             >
-                <Send className="w-4 h-4" />
-                <span>Send</span>
-            </button>
+                <Send className="w-4 h-4 mr-2" />
+                Send
+            </Button>
         </form>
     )
 }

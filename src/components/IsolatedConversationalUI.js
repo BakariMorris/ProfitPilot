@@ -2,6 +2,12 @@ import React, { useState, useRef, useEffect, memo, useCallback, useMemo } from '
 import { Send, Bot, User, AlertCircle, CheckCircle, Clock, TrendingUp, Wallet } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useWalletSelector } from '@near-wallet-selector/react-hook';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Badge } from '@/components/ui/badge';
+import { Avatar, AvatarFallback } from '@/components/ui/avatar';
+import { Separator } from '@/components/ui/separator';
 import { aiParser } from '../services/ai-parser';
 import { chainAbstraction } from '../services/chain-abstraction';
 import { shadeAgent } from '../services/shade-agent';
@@ -14,8 +20,7 @@ import { formatCurrency, formatTransactionAmount, formatBalance } from '../utils
 import { setupWalletSelector } from "@near-wallet-selector/core";
 import { setupModal } from "@near-wallet-selector/modal-ui";
 import { setupMyNearWallet } from "@near-wallet-selector/my-near-wallet";
-import { setupMeteorWallet } from "@near-wallet-selector/meteor-wallet";
-import { setupMeteorWalletApp } from "@near-wallet-selector/meteor-wallet-app";
+// Dynamic imports for meteor wallet to avoid ES module issues
 import { setupBitteWallet } from "@near-wallet-selector/bitte-wallet";
 import { setupEthereumWallets } from "@near-wallet-selector/ethereum-wallets";
 import { setupHotWallet } from "@near-wallet-selector/hot-wallet";
@@ -62,9 +67,11 @@ const Message = memo(({ message, onExecute, onCancel, isShadeAgentReady, shadeAg
   return (
     <div className={messageClasses}>
       {message.type === 'bot' && (
-        <div className="flex-shrink-0 w-8 h-8 bg-blue-500 rounded-full flex items-center justify-center">
-          <Bot className="w-4 h-4 text-white" />
-        </div>
+        <Avatar className="flex-shrink-0 w-8 h-8">
+          <AvatarFallback className="bg-primary text-primary-foreground">
+            <Bot className="w-4 h-4" />
+          </AvatarFallback>
+        </Avatar>
       )}
       
       <div className={bubbleClasses} style={bubbleStyle}>
@@ -79,28 +86,31 @@ const Message = memo(({ message, onExecute, onCancel, isShadeAgentReady, shadeAg
         
         {/* Inline Transaction Preview */}
         {message.hasPreview && message.previewData && (
-          <div className="mt-4 p-4 bg-gray-50 rounded-lg border">
-            <div className="space-y-3">
-              {/* Summary */}
-              <div className="flex items-center justify-between">
-                <span className="font-medium text-sm">Total Amount:</span>
-                <span className="text-sm font-bold">
-                  {message.previewData.currency === 'USD' 
-                    ? formatCurrency(message.previewData.totalAmount)
-                    : formatTransactionAmount(message.previewData.totalAmount, message.previewData.currency)
-                  }
-                </span>
-              </div>
+          <div className="mt-4">
+            <Card>
+              <CardContent className="p-4 space-y-3">
+                {/* Summary */}
+                <div className="flex items-center justify-between">
+                  <span className="font-medium text-sm">Total Amount:</span>
+                  <Badge variant="secondary" className="text-sm">
+                    {message.previewData.currency === 'USD' 
+                      ? formatCurrency(message.previewData.totalAmount)
+                      : formatTransactionAmount(message.previewData.totalAmount, message.previewData.currency)
+                    }
+                  </Badge>
+                </div>
               
               {/* Steps */}
               <div className="space-y-2">
                 <span className="font-medium text-sm">Steps ({message.previewData.steps?.length || 0}):</span>
                 {message.previewData.steps?.map((step, index) => (
-                  <div key={index} className="flex items-center space-x-2 text-xs bg-white p-2 rounded">
-                    <span className="w-4 h-4 bg-blue-100 rounded-full flex items-center justify-center text-xs font-bold">
-                      {index + 1}
-                    </span>
-                    <span>
+                  <div key={index} className="flex items-center space-x-3 p-2 rounded-md border bg-muted/50">
+                    <Avatar className="w-6 h-6">
+                      <AvatarFallback className="bg-primary text-primary-foreground text-xs font-bold">
+                        {index + 1}
+                      </AvatarFallback>
+                    </Avatar>
+                    <span className="text-sm">
                       {step.type === 'swap' 
                         ? `Swap ${formatTransactionAmount(step.amount, step.asset)} → ${step.details?.targetAsset || 'USDC'} via NEAR Intents`
                         : step.type === 'hold'
@@ -120,31 +130,33 @@ const Message = memo(({ message, onExecute, onCancel, isShadeAgentReady, shadeAg
                 </div>
               )}
               
-              {/* Action Buttons */}
-              <div className="flex space-x-2 mt-4">
-                <button
-                  onClick={() => onExecute && onExecute()}
-                  disabled={!isShadeAgentReady}
-                  className="px-4 py-2 bg-blue-500 text-white rounded-md text-sm hover:bg-blue-600 disabled:opacity-50 disabled:cursor-not-allowed flex items-center space-x-2"
-                >
-                  <TrendingUp className="w-4 h-4" />
-                  <span>Execute Plan</span>
-                </button>
-                <button
-                  onClick={() => onCancel && onCancel()}
-                  className="px-4 py-2 bg-gray-500 text-white rounded-md text-sm hover:bg-gray-600 flex items-center space-x-2"
-                >
-                  <span>Cancel</span>
-                </button>
-              </div>
-              
-              {/* Shade Agent Status */}
-              {shadeAgentStatus && (
-                <div className="text-xs text-gray-600 mt-2">
-                  Agent Status: {shadeAgentStatus.ready ? '🟢 Ready' : '🔴 Not Ready'} ({shadeAgentStatus.mode})
+                {/* Action Buttons */}
+                <div className="flex space-x-2 mt-4">
+                  <Button
+                    onClick={() => onExecute && onExecute()}
+                    disabled={!isShadeAgentReady}
+                    size="sm"
+                  >
+                    <TrendingUp className="w-4 h-4 mr-2" />
+                    Execute Plan
+                  </Button>
+                  <Button
+                    onClick={() => onCancel && onCancel()}
+                    variant="secondary"
+                    size="sm"
+                  >
+                    Cancel
+                  </Button>
                 </div>
-              )}
-            </div>
+              
+                {/* Shade Agent Status */}
+                {shadeAgentStatus && (
+                  <div className="text-xs text-muted-foreground mt-2">
+                    Agent Status: {shadeAgentStatus.ready ? '🟢 Ready' : '🔴 Not Ready'} ({shadeAgentStatus.mode})
+                  </div>
+                )}
+              </CardContent>
+            </Card>
           </div>
         )}
         
@@ -231,6 +243,10 @@ const IsolatedConversationalUI = memo(() => {
   // Initialize wallet selector with modal
   useEffect(() => {
     const initializeWalletSelect = async () => {
+      // Dynamic import meteor wallet modules
+      const { setupMeteorWallet } = await import("@near-wallet-selector/meteor-wallet");
+      const { setupMeteorWalletApp } = await import("@near-wallet-selector/meteor-wallet-app");
+      
       const selector = await setupWalletSelector({
         network: "testnet",
         modules: [
@@ -556,7 +572,7 @@ const IsolatedConversationalUI = memo(() => {
 
     try {
       // Get actual wallet balances from the portfolio API
-      const portfolioUrl = `http://localhost:3001/api/portfolio?walletAccountId=${encodeURIComponent(localAccountId)}`;
+      const portfolioUrl = `http://localhost:3003/api/portfolio?walletAccountId=${encodeURIComponent(localAccountId)}`;
       const frontendCallId = Date.now();
       console.log(`Frontend [${frontendCallId}]: Calling portfolio API:`, portfolioUrl);
       console.log(`Frontend [${frontendCallId}]: Using wallet account ID:`, localAccountId);
@@ -830,19 +846,22 @@ const IsolatedConversationalUI = memo(() => {
   );
 
   return (
-    <div className="flex flex-col h-[600px] bg-card rounded-lg">
-      {/* Messages Area */}
-      <div className="flex-1 overflow-y-auto p-6 space-y-4">
-        {messagesList}
-        <div ref={messagesEndRef} />
-      </div>
+    <Card className="h-[600px]">
+      <CardContent className="flex flex-col h-full p-0">
+        {/* Messages Area */}
+        <div className="flex-1 overflow-y-auto p-6 space-y-4">
+          {messagesList}
+          <div ref={messagesEndRef} />
+        </div>
 
-      {/* Input Area */}
-      <div className="border-t p-4 bg-card">
+        {/* Input Area */}
+        <div className="border-t p-4 bg-muted/20">
           <ControlledForm handleSubmit={handleSubmit} />
-      </div>
-    </div>
+        </div>
+      </CardContent>
+    </Card>
   );
 });
+IsolatedConversationalUI.displayName = 'IsolatedConversationalUI';
 
 export default IsolatedConversationalUI;

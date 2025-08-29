@@ -1,6 +1,9 @@
 import React, { useState } from 'react';
 import { motion } from 'framer-motion';
 import { Play, Clock, AlertTriangle, DollarSign, Zap, Shield, Edit2, Trash2, Check, X, Plus } from 'lucide-react';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
 import { formatCurrency, formatTransactionAmount, formatPercentage, formatBalance } from '../utils/formatNumber';
 
 const TransactionPreview = ({ preview, onExecute, onCancel, isExecuting, onPreviewUpdate, shadeAgentStatus }) => {

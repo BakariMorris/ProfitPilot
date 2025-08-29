@@ -2,15 +2,19 @@ import React, { useState, useEffect, useCallback, memo, useRef } from 'react';
 import { useWalletSelector } from '@near-wallet-selector/react-hook';
 import { Toaster } from 'react-hot-toast';
 import toast from 'react-hot-toast';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
+import Link from 'next/link';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { Separator } from '@/components/ui/separator';
 import IsolatedConversationalUI from '@/components/IsolatedConversationalUI';
-import PortfolioDashboard from '@/components/PortfolioDashboard';
 import { chainAbstraction } from '@/services/chain-abstraction';
 import "@near-wallet-selector/modal-ui/styles.css"
 import { setupWalletSelector } from "@near-wallet-selector/core";
 import { setupModal } from "@near-wallet-selector/modal-ui";
 import { setupMyNearWallet } from "@near-wallet-selector/my-near-wallet";
-import { setupMeteorWallet } from "@near-wallet-selector/meteor-wallet";
-import { setupMeteorWalletApp } from "@near-wallet-selector/meteor-wallet-app";
+// Dynamic imports for meteor wallet to avoid ES module issues
 import { setupBitteWallet } from "@near-wallet-selector/bitte-wallet";
 import { setupEthereumWallets } from "@near-wallet-selector/ethereum-wallets";
 import { setupHotWallet } from "@near-wallet-selector/hot-wallet";
@@ -23,7 +27,6 @@ import { setupNearWallet } from "@near-wallet-selector/near-wallet";
 import { wagmiAdapter, web3Modal } from "@/wallets/web3modal";
 
 export default function Home() {
-  const [activeTab, setActiveTab] = useState('chat');
   const [isInitialized, setIsInitialized] = useState(false);
   const [walletConnectReady, setWalletConnectReady] = useState(false);
   const [isSignedIn, setIsSignedIn] = useState(false);
@@ -33,13 +36,17 @@ export default function Home() {
   const modalRef = useRef(null);
   useEffect(() => {
     const initializeWalletSelect = async () => {
+      // Dynamic import meteor wallet modules
+      const { setupMeteorWallet } = await import("@near-wallet-selector/meteor-wallet");
+      const { setupMeteorWalletApp } = await import("@near-wallet-selector/meteor-wallet-app");
+      
       const selector = await setupWalletSelector({
         network: "testnet",
         modules: [
-          setupMeteorWallet(),
+          await setupMeteorWallet(),
           setupEthereumWallets({ wagmiConfig: wagmiAdapter.wagmiConfig, web3Modal }),
           setupBitteWallet(),
-          setupMeteorWalletApp({ contractId: "test.testnet" }),
+          await setupMeteorWalletApp({ contractId: "test.testnet" }),
           setupHotWallet(),
           setupLedger(),
           setupSender(),
@@ -109,103 +116,110 @@ export default function Home() {
       }
   };
 
-  const handleTabChange = useCallback((tabId) => {
-    setActiveTab(tabId);
-  }, []);
 
-  const TabButton = memo(({ id, label, icon, isActive }) => (
-    <button
-      onClick={() => handleTabChange(id)}
-      className={`flex items-center space-x-2 pxW-3 py-1 rounded-lg font-medium transition-colors ${
-        isActive
-          ? 'bg-blue-500 text-white'
-          : 'bg-secondary text-muted-foreground hover:bg-muted'
-      }`}
-    >
-      <span>{icon}</span>
-      <span>{label}</span>
-    </button>
-  ));
 
   const FeatureHighlights = memo(() => (
     <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-      <div className="bg-card rounded-lg border p-6 text-center">
-        <div className="text-3xl mb-3">🤖</div>
-        <h3 className="font-semibold text-card-foreground mb-2">AI-Powered</h3>
-        <p className="text-sm text-muted-foreground">
-          Natural language processing for investment commands
-        </p>
-      </div>
+      <Card className="text-center">
+        <CardHeader className="pb-4">
+          <div className="text-3xl mb-2">🤖</div>
+          <CardTitle className="text-lg">AI-Powered</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <CardDescription>
+            Natural language processing for investment commands
+          </CardDescription>
+        </CardContent>
+      </Card>
       
-      <div className="bg-card rounded-lg border p-6 text-center">
-        <div className="text-3xl mb-3">⚡</div>
-        <h3 className="font-semibold text-card-foreground mb-2">Cross-Chain</h3>
-        <p className="text-sm text-muted-foreground">
-          Execute transactions across multiple blockchains seamlessly
-        </p>
-      </div>
+      <Card className="text-center">
+        <CardHeader className="pb-4">
+          <div className="text-3xl mb-2">⚡</div>
+          <CardTitle className="text-lg">Cross-Chain</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <CardDescription>
+            Execute transactions across multiple blockchains seamlessly
+          </CardDescription>
+        </CardContent>
+      </Card>
       
-      <div className="bg-card rounded-lg border p-6 text-center">
-        <div className="text-3xl mb-3">📊</div>
-        <h3 className="font-semibold text-card-foreground mb-2">Real-time</h3>
-        <p className="text-sm text-muted-foreground">
-          Live portfolio tracking and performance analytics
-        </p>
-      </div>
+      <Card className="text-center">
+        <CardHeader className="pb-4">
+          <div className="text-3xl mb-2">📊</div>
+          <CardTitle className="text-lg">Real-time</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <CardDescription>
+            Live portfolio tracking and performance analytics
+          </CardDescription>
+        </CardContent>
+      </Card>
     </div>
   ));
+  FeatureHighlights.displayName = 'FeatureHighlights';
 
   const ChatContainer = memo(() => (
-    <div className="bg-card rounded-lg shadow-sm border">
-      <IsolatedConversationalUI />
-    </div>
+    <IsolatedConversationalUI />
   ));
+  ChatContainer.displayName = 'ChatContainer';
 
   const Header = memo(() => (
-    <div className="bg-card shadow-sm border-b">
+    <header className="bg-card shadow-sm border-b">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex justify-between items-center h-16">
           <div className="flex items-center space-x-4">
-            <div className="flex items-center space-x-2">
-              <div className="w-8 h-8 bg-gradient-to-r from-blue-500 to-purple-600 rounded-full flex items-center justify-center">
-                <span className="text-white font-bold text-sm">AI</span>
-              </div>
-              <h1 className="text-xl font-bold text-card-foreground">
+            <div className="flex items-center space-x-3">
+              <Avatar className="h-8 w-8">
+                <AvatarFallback className="bg-gradient-to-r from-blue-500 to-purple-600 text-white text-sm font-bold">
+                  AI
+                </AvatarFallback>
+              </Avatar>
+              <h1 className="text-xl font-bold text-foreground">
                 ProfitPilot
               </h1>
             </div>
-            <span className="text-xs text-center bg-green-500/20 text-green-600 dark:text-green-400 px-2 py-1 rounded-full">
+            <Badge variant="secondary" className="bg-green-500/20 text-green-600 dark:text-green-400">
               NEAR Chain Abstraction
-            </span>
+            </Badge>
           </div>
 
           <div className="flex items-center space-x-4">
-            <div className="flex space-x-2 text-xs">
-              <TabButton id="chat" label="AI Chat" icon="🤖" isActive={activeTab === 'chat'} />
-              <TabButton id="portfolio" label="Portfolio" icon="📊" isActive={activeTab === 'portfolio'} />
+            <div className="flex space-x-2">
+              <Button variant="default" size="sm" className="flex items-center gap-2">
+                🤖 AI Chat
+              </Button>
+              <Link href="/portfolio">
+                <Button variant="ghost" size="sm" className="flex items-center gap-2">
+                  📊 Portfolio
+                </Button>
+              </Link>
             </div>
             
-            <button
+            <Button
               onClick={handleWalletAction}
-              className={`px-3 py-2 rounded-lg text-xs font-medium transition-all hover:scale-105 cursor-pointer ${
-                isSignedIn 
-                  ? 'bg-green-500/20 text-green-600 dark:text-green-400 hover:bg-green-500/30' 
-                  : 'bg-yellow-500/20 text-yellow-600 dark:text-yellow-400 hover:bg-yellow-500/30'
-              }`}
+              variant={isSignedIn ? "default" : "secondary"}
+              size="sm"
+              className={isSignedIn ? "bg-green-500/20 text-green-600 hover:bg-green-500/30 border-green-500/30" : ""}
             >
               {isSignedIn ? (
-                <span className="flex items-center gap-1">
-                  🟢 {localAccountId ? localAccountId.length > 20 ? `${localAccountId.slice(0, 8)}...${localAccountId.slice(-8)}` : localAccountId : 'Connected'}
+                <span className="flex items-center gap-2">
+                  <div className="w-2 h-2 rounded-full bg-green-500"></div>
+                  {localAccountId ? localAccountId.length > 20 ? `${localAccountId.slice(0, 8)}...${localAccountId.slice(-8)}` : localAccountId : 'Connected'}
                 </span>
               ) : (
-                (walletConnectReady) ?  '🟡 Connect Wallet' : 'Initializing Wallet'
+                <span className="flex items-center gap-2">
+                  <div className="w-2 h-2 rounded-full bg-yellow-500"></div>
+                  {walletConnectReady ? 'Connect Wallet' : 'Initializing...'}
+                </span>
               )}
-            </button>
+            </Button>
           </div>
         </div>
       </div>
-    </div>
+    </header>
   ));
+  Header.displayName = 'Header';
 
   return (
     <>
@@ -217,40 +231,56 @@ export default function Home() {
         {/* Main Content */}
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
           {!isInitialized ? (
-            <div className="flex items-center justify-center h-64">
-              <div className="text-center">
-                <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-500 mx-auto mb-4"></div>
-                <p className="text-muted-foreground">Initializing chain abstraction layer...</p>
-              </div>
-            </div>
-          ) : (
-            <div className="space-y-6">
-              {activeTab === 'chat' && (
-                <ChatContainer />
-              )}
-
-              {activeTab === 'portfolio' && (
-                <div className="space-y-6">
-                  <PortfolioDashboard />
-                  
-                  <FeatureHighlights />
+            <Card className="mx-auto max-w-md">
+              <CardContent className="pt-6">
+                <div className="flex flex-col items-center space-y-4">
+                  <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
+                  <div className="text-center">
+                    <CardTitle className="text-lg mb-2">Initializing</CardTitle>
+                    <CardDescription>Setting up chain abstraction layer...</CardDescription>
+                  </div>
                 </div>
-              )}
+              </CardContent>
+            </Card>
+          ) : (
+            <div className="space-y-8">
+              <div>
+                <h1 className="text-3xl font-bold mb-2">AI Investment Assistant</h1>
+                <p className="text-muted-foreground">Tell me what you'd like to invest in and I'll help you create and execute a personalized investment plan</p>
+              </div>
+              
+              <ChatContainer />
+              
+              <Separator className="my-8" />
+              
+              <div>
+                <h2 className="text-2xl font-semibold text-foreground mb-6">Platform Features</h2>
+                <FeatureHighlights />
+              </div>
             </div>
           )}
         </div>
 
         {/* Footer */}
-        <div className="bg-card border-t mt-12">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
-            <div className="text-center text-sm text-muted-foreground space-y-2">
-              <p>🚀 Powered by NEAR Chain Abstraction • Built for NEAR Hackathon</p>
-              <p>
+        <footer className="bg-card border-t mt-12">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+            <Separator className="mb-6" />
+            <div className="text-center space-y-4">
+              <div className="flex items-center justify-center space-x-2">
+                <Avatar className="h-6 w-6">
+                  <AvatarFallback className="bg-gradient-to-r from-blue-500 to-purple-600 text-white text-xs">
+                    🚀
+                  </AvatarFallback>
+                </Avatar>
+                <Badge variant="outline">Powered by NEAR Chain Abstraction</Badge>
+                <Badge variant="outline">Built for NEAR Hackathon</Badge>
+              </div>
+              <p className="text-sm text-muted-foreground">
                 Demo app showcasing AI-powered cross-chain investment automation
               </p>
             </div>
           </div>
-        </div>
+        </footer>
       </div>
     </>
   );
